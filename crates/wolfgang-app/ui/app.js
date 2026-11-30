@@ -614,7 +614,7 @@ async function goIdle({ welcome = false } = {}) {
     play('happy', 900);
     await say([brag], { mood: 'proud' });
     // Time to read it, then back to his usual line (and the portrait goes away again).
-    await new Promise(r => setTimeout(r, Math.max(6000, brag.length * 70)));
+    await new Promise(r => setTimeout(r, Math.max(12000, brag.length * 120)));
     if (my !== token || mode !== 'idle') return;
   }
   const line = await api.invoke('idle_line').catch(() => 'Leg mir einfach was auf den Tisch.');

@@ -81,7 +81,7 @@ const Trophies = (() => {
     box.appendChild(el);
     nine(el, 'answer');
     t.sound?.();
-    await sleep(t.ms || 4200);
+    await sleep(t.ms || 7000);
     el.classList.add('out');
     await sleep(400);
     el.remove();
@@ -101,7 +101,7 @@ const Trophies = (() => {
     const got = news.achievements || [], n = got.length;
     if (n > 3 || (welcome && n > 1)) {
       // A whole pile: one summary, no single trophy.
-      toast({ kicker: welcome ? 'Während du weg warst' : 'Ganz schön was los', title: `${n.toLocaleString('de-DE')} neue Trophäen`, sub: 'Steht alles im Regal.', sound: () => Sound.trophy(), ms: 5200 });
+      toast({ kicker: welcome ? 'Während du weg warst' : 'Ganz schön was los', title: `${n.toLocaleString('de-DE')} neue Trophäen`, sub: 'Steht alles im Regal.', sound: () => Sound.trophy(), ms: 8000 });
       line = welcome
         ? `Schön, dass du wieder im Büro bist! In der Zwischenzeit sind ${n} Trophäen dazugekommen – guck mal ins Regal.`
         : `${n} neue Trophäen auf einmal! Mein Regal wird langsam voll.`;
