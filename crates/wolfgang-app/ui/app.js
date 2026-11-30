@@ -612,8 +612,10 @@ async function goIdle({ welcome = false } = {}) {
   const brag = Trophies.takeLine();
   if (brag) {
     play('happy', 900);
-    say([brag], { mood: 'proud' });
-    return;
+    await say([brag], { mood: 'proud' });
+    // Time to read it, then back to his usual line (and the portrait goes away again).
+    await new Promise(r => setTimeout(r, Math.max(6000, brag.length * 70)));
+    if (my !== token || mode !== 'idle') return;
   }
   const line = await api.invoke('idle_line').catch(() => 'Leg mir einfach was auf den Tisch.');
   if (my === token) say([line], { idle: true });
