@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/screenshot.png" alt="Die Wolfgang-App: Wolfgang sitzt in seinem Pixel-Büro hinter dem Schreibtisch und fragt „Na? Was gibt's heute zu tun?“, davor sitzt Wilma, die orange Bürokatze" width="100%">
+  <img src="docs/readme/screenshot.png" alt="Die Wolfgang-App: Wolfgang sitzt in seinem Pixel-Büro hinter dem Schreibtisch und sagt „Leg mir einfach was auf den Tisch. Bilder, Videos, Musik, PDFs, Tabellen, Schriften … ich guck's mir an.“ Vor dem Schreibtisch schläft Wilma, die orange Bürokatze, in ihrem Körbchen. Unten links der ?-Knopf, unten rechts „Dateien auswählen …“" width="100%">
 </p>
 
 <h1 align="center">Wolfgang</h1>
@@ -30,6 +30,8 @@ daneben. **Deine Originale fasst er dabei nie an.**
 
 ## Was Wolfgang kann
 
+<table><tr><td width="50%"><a href="#1-dateien-umwandeln"><b>Dateien umwandeln</b></a><br>Bilder, Videos, Audio, PDFs, Tabellen und Schriften – fürs Web oder fürs Archiv</td><td width="50%"><a href="#2-besprechungen-aufschreiben"><b>Besprechungen aufschreiben</b></a><br>aus einer Aufnahme wird Text, komplett auf deinem Mac</td></tr><tr><td width="50%"><a href="#3-besprechungen-aufnehmen-oton"><b>Besprechungen aufnehmen: oton</b></a><br>klicken, reden, klicken – das Transkript ist sofort da</td><td width="50%"><a href="#4-webseiten-prüfen"><b>Webseiten prüfen</b></a><br>⌘V mit einer Adresse: DNS, Server oder WordPress?</td></tr></table>
+
 ### 1. Dateien umwandeln
 
 Dateien oder ganze Ordner ins Fenster ziehen, Wolfgang fragt kurz nach, was du willst, und legt alles
@@ -45,11 +47,15 @@ fertig in einen Ordner `wolfgang_output`. Mehr dazu unter [Gut zu wissen beim Um
 | **Tabellen** | Excel (auch alte XLS und LibreOffice-ODS) wird CSV – ein Blatt, eine Datei –, und CSV wird Excel. Dabei rät Excel nichts um: Postleitzahlen behalten ihre Null vorne, und nichts wird zum Datum, was keins ist |
 | **Schriften** | TTF, OTF und WOFF werden zu WOFF2 – eins zu eins, nichts wird weggelassen, und hinterher Glyphe für Glyphe nachgeprüft |
 
-**Er liest fast alles:**
+<details>
+<summary><b>Er liest fast alles</b> – alle Formate zeigen</summary>
+
 JPG, PNG, HEIC, AVIF, WebP, GIF, TIFF und Kamera-RAW (CR2, CR3, NEF, ARW, DNG) ·
 MP4, MOV, M4V, MKV, WebM, AVI, MTS, MPG, WMV, 3GP ·
 WAV, AIFF, FLAC, M4A, MP3, AAC, OGG, Opus, CAF, WMA ·
 PDF · XLSX, XLS, ODS, CSV · TTF, OTF, WOFF
+
+</details>
 
 ### 2. Besprechungen aufschreiben
 
