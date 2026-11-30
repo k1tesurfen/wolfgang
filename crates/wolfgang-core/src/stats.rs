@@ -568,10 +568,23 @@ fn hours(secs: u64) -> String {
 
 // ── Rank ──────────────────────────────────────────────────────────────────────
 
-/// Experience: a bit for every round, file, conversation and check, and a good chunk per
-/// achievement. Derived from the counters, so it never needs fixing up.
+/// Experience: a bit for every round, file, conversation and check, plus the trophies by how
+/// hard they were. Derived from the counters, so it never needs fixing up.
 pub fn xp(s: &Stats) -> u64 {
-    10 * s.get("runs") + s.get("files") + 20 * s.get("transcripts") + s.get("spoken_secs") / 60 + 5 * s.get("checks") + 2 * s.get("days") + 50 * s.unlocked.len() as u64
+    let trophies: u64 = s.unlocked.keys().filter_map(|id| catalogue().iter().find(|a| &a.id == id)).map(|a| trophy_xp(a.rank)).sum();
+    10 * s.get("runs") + s.get("files") + 20 * s.get("transcripts") + s.get("spoken_secs") / 60 + 5 * s.get("checks") + 2 * s.get("days") + trophies
+}
+
+/// What a trophy is worth: the first steps of a ladder come almost by themselves, so they're
+/// worth little; the far end of a ladder is worth a lot. Secrets are fun, not work: a token.
+fn trophy_xp(rank: u8) -> u64 {
+    match rank {
+        0 => 10,
+        1 => 25,
+        2 => 50,
+        3 => 100,
+        _ => 5,
+    }
 }
 
 /// XP needed to get from level `l` to `l + 1`: 100, 150, 200, … (level 10 ≈ 2.700 XP, 50 ≈ 64.000).
@@ -737,8 +750,11 @@ pub fn take_news(path: &Path) -> Result<News> {
         }
         // A rank only counts as news once there's something to be proud of.
         let r = rank(s);
-        let new_rank = (r.level > s.announced_level.max(1)).then(|| r.clone());
-        s.announced_level = s.announced_level.max(r.level);
+        // Levels got harder in 2.3.9: whoever was congratulated on more than they have now
+        // gets those congratulations again on the way back up.
+        let announced = s.announced_level.min(r.level);
+        let new_rank = (r.level > announced.max(1)).then(|| r.clone());
+        s.announced_level = announced.max(r.level);
         News { achievements, rank: new_rank }
     })
 }
@@ -823,6 +839,30 @@ mod tests {
     }
 
     #[test]
+    fn first_steps_and_the_cat_are_no_promotion() {
+        // The first days: a run, a transcript, two days in the office and Wilma, a lot.
+        let mut s = Stats::default();
+        for (c, n) in [("runs", 1), ("files", 1), ("transcripts", 1), ("days", 2), ("wilma", 27)] {
+            s.add(c, n);
+        }
+        let now = at(2026, 11, 30, 10);
+        s.unlock(now);
+        assert_eq!(s.unlocked.len(), 5);
+        assert_eq!(level_of(xp(&s)).0, 1, "{} XP", xp(&s));
+    }
+
+    #[test]
+    fn a_lower_level_is_congratulated_again_on_the_way_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("stats.json");
+        update(&path, |s| s.announced_level = 3).unwrap();
+        assert!(take_news(&path).unwrap().rank.is_none());
+        assert_eq!(Stats::load(&path).announced_level, 1, "back to what they really have");
+        update(&path, |s| s.add("runs", 10)).unwrap();
+        assert_eq!(take_news(&path).unwrap().rank.map(|r| r.level), Some(2));
+    }
+
+    #[test]
     fn levels_climb_ever_slower() {
         assert_eq!(level_of(0), (1, 0, 100));
         assert_eq!(level_of(99).0, 1);
@@ -858,7 +898,7 @@ mod tests {
         let news = take_news(&path).unwrap();
         let ids: Vec<&str> = news.achievements.iter().map(|a| a.id.as_str()).collect();
         assert!(ids.contains(&"runs-1") && ids.contains(&"images-10") && ids.contains(&"wilma-1"), "{ids:?}");
-        assert!(news.rank.is_some(), "12 files, a run and a handful of trophies are a level up");
+        assert!(news.rank.is_none(), "one small run and a pat on the cat aren't a level up yet");
         let again = take_news(&path).unwrap();
         assert!(again.achievements.is_empty() && again.rank.is_none());
         let shelf = load_shelf(&path);
