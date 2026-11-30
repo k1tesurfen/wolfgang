@@ -40,6 +40,8 @@ objc2-core-graphics = "0.3"
 objc2-image-io = "0.3"
 # Transcripts (whisper.cpp on the GPU); the model itself is an add-on, see src/transcribe.rs.
 whisper-rs = { version = "0.16", features = ["metal"] }
+# flock: one Whisper at a time across processes (the app, the command line, oton).
+libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

@@ -34,6 +34,7 @@ let typing = null;          // { finish() } while the typewriter runs
 let choices = [], sel = 0;  // current answers: [{ label, current, small, run }]
 let hover = null;
 let normal = false;         // „Normaler Modus“: normal.js runs the window, none of the office
+let news = null;            // what's new since the last update (changelog.json), until answered
 
 /* ── Loading ───────────────────────────────────────────────────────────── */
 
@@ -78,7 +79,10 @@ async function init() {
   api.listen('transcription-done', onAddonDone);
 
   setupStage();
-  goIdle();
+  $('help').onclick = () => { Sound.confirm(); openPanel('help'); };
+  news = await api.invoke('news_pending', { mode: 'office' }).catch(() => null);
+  goIdle({ welcome: true }); // trophies reached elsewhere (normal mode, the command line, oton) come now
+  startIntro();
   if (T) takePending();
   if (T) setTimeout(() => api.invoke('frontend_ready', { errors: uiErrors, scale }), 1500);
   setTimeout(checkUpdate, 2500);
@@ -121,6 +125,7 @@ function restyle() {
   nine($('say'), 'bubble');
   nine($('portrait'), 'portrait-frame');
   nine($('panel'), 'panel');
+  nine($('help'), 'answer-hover');
   document.querySelectorAll('.answer').forEach((a, i) => nine(a, i === sel && !a.classList.contains('input') ? 'answer-hover' : 'answer'));
   document.querySelectorAll('.btn').forEach(b => nine(b, b.classList.contains('on') ? 'button-on' : 'button'));
   document.querySelectorAll('.cursor').forEach(c => (c.style.backgroundImage = `url(${piece('cursor')})`));
@@ -163,11 +168,41 @@ function tick(now) {
   Wilma.update(now);
   Wilma.draw(ctx, now);
   if (hover === 'wilma' || (hover && mode !== 'work')) {
-    const r = hover === 'wilma' ? Wilma.box() : SCENE.hotspots[hover].rects[0];
-    const sp = SCENE.ui.animations.sparkle, s = UI[sp[Math.floor(now / 260) % sp.length][0]];
-    ctx.drawImage(IMG[SCENE.ui.sheet], s.x, s.y, s.w, s.h, r.x + r.w - 4, r.y - 4, s.w, s.h);
+    sparkle(ctx, hover === 'wilma' ? Wilma.box() : SCENE.hotspots[hover].rects[0], Math.floor(now / 260));
   }
+  drawIntro(ctx, now);
   requestAnimationFrame(tick);
+}
+
+/** The sparkle at the top-right corner of a rect (frame `n` of its animation). */
+function sparkle(ctx, r, n) {
+  const sp = SCENE.ui.animations.sparkle, s = UI[sp[n % sp.length][0]];
+  ctx.drawImage(IMG[SCENE.ui.sheet], s.x, s.y, s.w, s.h, r.x + r.w - 4, r.y - 4, s.w, s.h);
+}
+
+/* When the office opens, a snake of sparkles winds through everything clickable once:
+   Wilma, the coffee, the clipboard, Wolfgang, the desk, the computer and last the bookcase
+   (the trophy shelf). Each blinks three times, the shelf four; the next one joins every 700 ms.
+   Not with „Bewegung reduzieren“. Chosen from research/sparkle-wave.html (variant H). */
+const INTRO = { order: ['wilma', 'mug', 'clipboard', 'wolfgang', 'desk', 'computer', 'shelf'], step: 700, frame: 260 };
+let introAt = null;
+
+function startIntro() {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) introAt = performance.now() + 800;
+}
+
+function drawIntro(ctx, now) {
+  if (introAt === null || now < introAt) return;
+  const t = now - introAt;
+  let running = false;
+  INTRO.order.forEach((key, i) => {
+    const dt = t - i * INTRO.step, frames = (key === 'shelf' ? 4 : 3) * 2;
+    if (dt < frames * INTRO.frame) running = true;
+    if (dt < 0 || dt >= frames * INTRO.frame) return;
+    const r = key === 'wilma' ? Wilma.box() : SCENE.hotspots[key]?.rects[0];
+    if (r) sparkle(ctx, r, Math.floor(dt / INTRO.frame));
+  });
+  if (!running) introAt = null;
 }
 
 /* ── Wilma, the office cat ─────────────────────────────────────────────
@@ -471,7 +506,8 @@ addEventListener('keydown', e => {
     case 'o': pickFiles(); break;
     case 's': openPanel('settings'); break;
     case 'p': openPanel('presets'); break;
-    case '?': openPanel('keys'); break;
+    case 't': openPanel('trophies'); break;
+    case '?': openPanel('help'); break;
     default:
       // 1–9: that answer right away (the big ones, in the order shown).
       if (/^[1-9]$/.test(key) && first >= 0 && choices[first + Number(key) - 1] && !choices[first + Number(key) - 1].small) activate(first + Number(key) - 1);
@@ -562,15 +598,56 @@ async function render(view) {
 
 function back() { act(api.invoke('back')); }
 
-async function goIdle() {
+async function goIdle({ welcome = false } = {}) {
+  if (news?.items.length) return tellNews({ welcome });
   if (update && !update.offered) return offerUpdate();
   const my = ++token;
   hideReport();
   mode = 'idle';
   setChoices([{ label: 'Dateien auswählen …', small: true, run: pickFiles }]);
   play('idle');
+  // New trophies (also from the command line or oton meanwhile): Wolfgang mentions them first.
+  await Trophies.check({ welcome });
+  if (my !== token) return;
+  const brag = Trophies.takeLine();
+  if (brag) {
+    play('happy', 900);
+    say([brag], { mood: 'proud' });
+    return;
+  }
   const line = await api.invoke('idle_line').catch(() => 'Leg mir einfach was auf den Tisch.');
   if (my === token) say([line], { idle: true });
+}
+
+/* ── What's new (changelog.json) ───────────────────────────────────────── */
+
+// What „Zeig mir …“ can open in the office; other targets get no button here.
+const NEWS_SHOW = {
+  trophies: { label: 'Zeig mir das Regal!', open: () => openPanel('trophies') },
+  settings: { label: 'Zeig mir die Einstellungen!', open: () => openPanel('settings') },
+  presets: { label: 'Zeig mir die Vorlagen!', open: () => openPanel('presets') },
+};
+
+/** Right after an update: what's new, before trophies and everything else. Comes back
+ *  next start unless answered. */
+async function tellNews({ welcome }) {
+  const n = news;
+  news = null;
+  token++;
+  mode = 'talk';
+  hideReport();
+  play('happy', 900);
+  const lines = n.items.map(i => named(i.text));
+  if (n.more) lines.push('… und noch ein paar Kleinigkeiten.');
+  const done = then => () => {
+    api.invoke('news_seen', { mode: 'office' }).catch(() => {});
+    goIdle({ welcome });
+    then?.();
+  };
+  const list = n.items.filter(i => NEWS_SHOW[i.show]).map(i => ({ label: NEWS_SHOW[i.show].label, run: done(NEWS_SHOW[i.show].open) }));
+  list.push({ label: 'Alles klar', run: done() });
+  setChoices(list.filter((c, i) => list.findIndex(d => d.label === c.label) === i)); // one button per target
+  await say(lines, { mood: 'happy' });
 }
 
 /* ── Working ───────────────────────────────────────────────────────────── */
@@ -610,6 +687,7 @@ function onFinished(view) {
   $('progress').hidden = true;
   Sound.jingle();
   render(view);
+  setTimeout(() => Trophies.check(), 900); // after the jingle; Wolfgang mentions them once he's free
 }
 
 /* ── „Guck mal, die Seite“: a pasted URL, checked and printed ──────────── */
@@ -664,6 +742,7 @@ function showReport(view) {
   setTimeout(() => Sound.print(), 150);
   play('hand', 1800, 'idle');
   restyle();
+  setTimeout(() => Trophies.check(), 1500);
 }
 
 /** The paper starts right under the bubble (whatever its height) and reaches down. */
@@ -804,7 +883,7 @@ function setupStage() {
       .filter(([, s]) => s.rects.some(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h))
       .sort(([, a], [, b]) => area(a) - area(b))[0];
   stage.addEventListener('mousemove', e => {
-    const overUi = e.target.closest('.bubble, .answer, #panel, #portrait');
+    const overUi = e.target.closest('.bubble, .answer, #panel, #portrait, #help');
     const p = at(e);
     // Wilma can be patted any time (also while Wolfgang works); she's in front of everything.
     const covered = mode === 'panel' || mode === 'report';
@@ -823,19 +902,23 @@ function setupStage() {
   });
   stage.addEventListener('click', e => {
     if (typing && e.target.closest('#say')) return typing.finish();
-    if (e.target.closest('.bubble, .answer, #panel') || mode === 'panel' || mode === 'report') return;
-    if (Wilma.hit(...at(e))) return Wilma.pet();
+    if (e.target.closest('.bubble, .answer, #panel, #help') || mode === 'panel' || mode === 'report') return;
+    if (Wilma.hit(...at(e))) { Trophies.count('wilma'); return Wilma.pet(); }
     if (mode === 'work' || mode === 'check') return;
     const h = hit(at(e));
     if (!h) return;
     const action = h[1].action;
-    if (action === 'sip') { play('sip', 2300); Sound.sip(); }
+    if (action === 'sip') { play('sip', 2300); Sound.sip(); Trophies.count('coffee'); }
     else if (action === 'pick') pickFiles();
-    else if (action === 'settings' || action === 'presets' || action === 'about') openPanel(action);
+    else if (action === 'trophies') openPanel('trophies');
+    else if (action === 'settings' || action === 'presets' || action === 'about') {
+      if (action === 'about') Trophies.count('about');
+      openPanel(action);
+    }
   });
 }
 
-/* ── Panels: settings (cabinet), presets (clipboard), about (computer) ─── */
+/* ── Panels: settings (computer), presets (clipboard), about (Wolfgang), trophies (bookcase) ── */
 
 let panelReturn = null;
 
@@ -850,7 +933,7 @@ function openPanel(kind) {
   $('say').hidden = true;
   $('tail').hidden = true;
   panelFocus = { row: 0, col: 0, shown: false };
-  ({ settings: settingsPanel, presets: presetsPanel, about: aboutPanel, keys: keysPanel })[kind]?.();
+  ({ settings: settingsPanel, presets: presetsPanel, about: aboutPanel, help: helpPanel, trophies: Trophies.panel })[kind]?.();
   restyle();
 }
 
@@ -865,6 +948,12 @@ function panelRows() {
 
 function panelKey(e, key) {
   const rows = panelRows();
+  // A panel without buttons (the trophy shelf): j/k (↑↓) and g/G scroll it.
+  if (rows.length === 1) {
+    const body = $('panel-body'), step = 12 * scale;
+    const by = { ArrowDown: step, j: step, ArrowUp: -step, k: -step, g: -1e6, G: 1e6 }[key];
+    if (by) { body.scrollBy(0, by); Trophies.hideTip(); e.preventDefault(); return; }
+  }
   const f = panelFocus;
   const buttons = r => (r.classList.contains('btn') ? [r] : [...r.querySelectorAll('.btn')]);
   const move = () => { f.shown = true; f.row = Math.max(0, Math.min(rows.length - 1, f.row)); f.col = Math.max(0, Math.min(buttons(rows[f.row]).length - 1, f.col)); Sound.move(); markPanelFocus(); };
@@ -903,10 +992,17 @@ function markPanelFocus() {
   buttons[Math.min(panelFocus.col, buttons.length - 1)]?.classList.add('kbd');
 }
 
-function keysPanel() {
-  $('panel-title').textContent = 'Tastatur';
+/** „Was kann ich?“ (the ? button bottom left, or ?): what {name} does, then the keys. */
+function helpPanel() {
+  $('panel-title').textContent = 'Was ich kann';
+  const body = $('panel-body');
+  body.innerHTML = `<div class="help">${Help.html(true, CHARACTER.name)}<h4>Tastatur</h4>${keysHtml()}</div>`;
+  body.scrollTop = 0;
+}
+
+function keysHtml() {
   const line = (k, what) => `<div class="key"><span class="k">${k}</span><span>${what}</span></div>`;
-  $('panel-body').innerHTML = `
+  return `
     <div class="keys">
       <div>
         <p class="muted">Für alle</p>
@@ -919,7 +1015,7 @@ function keysPanel() {
         ${line('⌘V', 'Webadresse prüfen')}
         ${line('⌘,', 'Einstellungen')}
         ${line('⌘+ ⌘−', 'größer, kleiner')}
-        ${line('?', 'diese Übersicht')}
+        ${line('?', 'diese Hilfe')}
       </div>
       <div>
         <p class="muted">Für Vim-Leute</p>
@@ -930,6 +1026,7 @@ function keysPanel() {
         ${line('i /', 'selbst eintippen')}
         ${line('o', 'Dateien auswählen')}
         ${line('s p', 'Einstellungen, Vorlagen')}
+        ${line('t', 'Trophäenregal')}
         ${line('q', 'Fenster zu')}
         ${line('Ctrl-[', 'wie Esc')}
       </div>
@@ -938,6 +1035,7 @@ function keysPanel() {
 
 function closePanel() {
   if ($('panel').hidden) return;
+  Trophies.hideTip();
   $('panel').hidden = true;
   $('answers').hidden = false;
   $('say').hidden = false;
@@ -1001,6 +1099,7 @@ async function settingsPanel() {
     row('Geräusche', [['An', true], ['Aus', false]], d.sound, 'sound');
     if (size) row('Bürogröße', sizes(), size.current, 'size', async v => { size = await api.invoke('set_office_size', { scale: v }).catch(() => size); draw(); });
     addonRow(body, draw);
+    otonRow(body, draw);
     const fold = action(`${standardsOpen ? '▾' : '▸'} Meine Standards`, standardsOpen ? 'Zuklappen' : 'Aufklappen', toggle);
     fold.classList.add('fold');
     fold.querySelector('.label').onclick = () => { Sound.confirm(); toggle(); };
@@ -1017,7 +1116,7 @@ async function settingsPanel() {
     }
     restyle();
   };
-  addon = await api.invoke('transcription');
+  [addon, oton] = await Promise.all([api.invoke('transcription'), api.invoke('oton_status').catch(() => null)]);
   draw();
 }
 
@@ -1073,6 +1172,36 @@ function addonRow(body, redraw) {
   }
 }
 
+/* ── oton, the reel in the menu bar (a row in the settings) ──────────── */
+
+let oton = null;     // { available, running, recording, transcribing } once the settings asked
+let otonNote = '';   // why switching didn't work
+
+function otonRow(body, redraw) {
+  if (!oton?.available) return;
+  const r = document.createElement('div');
+  r.className = 'row';
+  r.innerHTML = '<div class="label">Aufnahme in der Menüleiste</div>';
+  const seg = document.createElement('div');
+  seg.className = 'seg';
+  for (const [text, on] of [['An', true], ['Aus', false]]) {
+    seg.appendChild(button(text, oton.running === on, async () => {
+      if (oton.running === on) return;
+      try { oton = await api.invoke('set_oton', { on }); otonNote = on ? 'Die Spule ist in der Menüleiste: Klick nimmt auf, nochmal Klick schreibt auf.' : ''; }
+      catch (e) { otonNote = String(e); }
+      redraw();
+    }));
+  }
+  r.appendChild(seg);
+  body.appendChild(r);
+  if (otonNote) {
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = otonNote;
+    body.appendChild(note);
+  }
+}
+
 const settingsOpen = () => mode === 'panel' && $('panel-title').textContent === 'Einstellungen';
 
 function onAddonProgress(p) {
@@ -1124,7 +1253,7 @@ async function aboutPanel() {
       ${update ? `<div class="row update"><div class="label">Neu: Version ${escapeHtml(update.version)}</div></div>` : ''}
       <div class="row cli"><div class="label">${escapeHtml(CHARACTER.name)} im Terminal (<code>wolfgang</code>)</div></div>
       <p class="muted">${escapeHtml(note)}</p>
-      <p class="muted">Tastenkürzel: <b>?</b> zeigt alle, auch für Vim-Leute.</p>
+      <p class="muted">Hilfe und alle Tastenkürzel: <b>?</b> oder der Knopf unten links.</p>
       <p class="muted">Schrift: Pixelify Sans, Ziffern aus VT323 (beide SIL Open Font License)<br>Videos und Audio: FFmpeg (LGPL 2.1, ffmpeg.org)<br>Aufschreiben: whisper.cpp und Whisper von OpenAI (MIT)</p>`;
     body.querySelector('.update')?.appendChild(button('Auffrischen', false, installUpdate));
     const r = body.querySelector('.cli');

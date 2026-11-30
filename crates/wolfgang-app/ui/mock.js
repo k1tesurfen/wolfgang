@@ -9,8 +9,11 @@
 //   ?update=install                  … and say yes to it
 //   ?addon                           the add-on for „Nur aufschreiben“ is installed
 //   ?addon=installing                … or is being downloaded
+//   ?oton                            oton (the reel in the menu bar) is switched on
 //   ?character=ully|burgunde         look at the office as Ully or Burgunde
 //   ?check                           paste example.com (⌘V) and get the printout
+//   ?panel=trophies                  the trophy shelf (or click the bookcase)
+//   ?news | ?news=welcome            new trophies after a run / a pile of them on opening
 //   ?normal                          „Normaler Modus“ (with &demo for a dropped pile,
 //                                    &demo=photos for photos only, &panel=settings)
 'use strict';
@@ -46,6 +49,7 @@ if (!window.__TAURI__) {
     const addonParam = new URLSearchParams(location.search).get('addon');
     let addon = { installed: addonParam === '', installing: false, size: 574_926_293 };
     let addonTimer = null;
+    let oton = { available: true, running: new URLSearchParams(location.search).has('oton'), recording: false, transcribing: false };
 
     const work = () => {
       const total = 42;
@@ -150,6 +154,8 @@ if (!window.__TAURI__) {
       },
       check_url: () => new Promise(ok => setTimeout(() => ok({ verdict: 'odd', mood: 'thinking', says: "Geht – aber guck mal: Die Seite bleibt auf http – es gibt keine Weiterleitung auf https.", finding: 'Die Seite bleibt auf http – es gibt keine Weiterleitung auf https.', report: exampleReport }), 2500)),
       transcription: () => addon,
+      oton_status: () => oton,
+      set_oton: ({ on }) => (oton = { ...oton, running: on }),
       install_transcription: () => {
         // Pretends to download the add-on in about 8 seconds.
         if (addon.installing) return addon;
@@ -165,6 +171,15 @@ if (!window.__TAURI__) {
       cancel_transcription_install: () => { clearInterval(addonTimer); addon = { ...addon, installing: false }; emit('transcription-done', { Ok: addon }); },
       remove_transcription: () => (addon = { ...addon, installed: false }),
       check_update: () => (new URLSearchParams(location.search).has('update') ? { version: '2.2.0' } : null),
+      // `?changelog`: the trophy news after an update; `?changelog=many`: several versions skipped.
+      news_pending: ({ mode }) => {
+        const p = new URLSearchParams(location.search).get('changelog');
+        if (p === null || sessionStorage.getItem('news-seen-' + mode)) return { items: [], more: false };
+        const trophies = { version: '2.3.8', text: mode === 'office' ? 'Neu bei mir: Trophäen! Für vieles, was du hier machst, stell ich dir was ins Regal rechts.' : 'Neu im Spiel-Modus: Trophäen für deine Arbeit.', show: 'trophies' };
+        if (p !== 'many') return { items: [trophies], more: false };
+        return { items: [{ version: '2.4.1', text: mode === 'office' ? 'Meine Vorlagen kann man jetzt umbenennen.' : 'Vorlagen lassen sich jetzt umbenennen.', show: mode === 'office' ? 'presets' : 'settings' }, { version: '2.4.0', text: 'PDFs werden jetzt kleiner.', show: null }, trophies], more: true };
+      },
+      news_seen: ({ mode }) => { sessionStorage.setItem('news-seen-' + mode, '1'); },
       install_update: () => new Promise(() => {
         // Pretends to download 18 MB; in the real app Wolfgang restarts at the end.
         const total = 18_000_000;
@@ -172,6 +187,44 @@ if (!window.__TAURI__) {
         const t = setInterval(() => { done = Math.min(total, done + 900_000); emit('update-progress', { done, total }); if (done === total) clearInterval(t); }, 100);
       }),
     };
+
+    // The trophy shelf: a few boards with made-up numbers.
+    const ladder = (group, name, unit, verb, have, tiers) => {
+      const n = tiers.length;
+      return {
+        group, name, amount: `${have.toLocaleString('de-DE')} ${unit}`,
+        trophies: tiers.map(([goal, title], i) => ({
+          id: `${group}-${goal}`, title, text: `${goal.toLocaleString('de-DE')} ${unit} ${verb}`, secret: false,
+          rank: i + 1 === n ? 3 : i * 10 < n * 4 ? 0 : i * 4 < n * 3 ? 1 : 2,
+          unlocked: have >= goal ? '3.12.2026' : null, progress: Math.min(have, goal), goal,
+        })),
+      };
+    };
+    const secret = (id, title, text, got) => ({ id, title: got ? title : '???', text: got ? text : 'Ein Geheimnis. Mach einfach weiter.', secret: true, rank: 4, unlocked: got ? '24.12.2026' : null, progress: got ? 1 : 0, goal: 1 });
+    const shelf = () => ({
+      rank: { level: 7, title: 'Azubi', xp: 1420, start: 1300, next: 1700, next_title: 'Fachkraft ab Stufe 8' },
+      since: 'seit 27.11.2026', unlocked: 23, total: 152,
+      numbers: [['Runden', '57'], ['Dateien', '3.412'], ['Bilder', '3.140'], ['Gesprochen', '12×'], ['Gespart', '4,7 GB'], ['Tage', '31']],
+      boards: [
+        ladder('runs', 'Runden', 'Runden', 'mit dir gedreht', 57, [[1, 'Der erste Stapel'], [10, 'Eingearbeitet'], [50, 'Stammkundschaft'], [100, 'Hundert Runden'], [200, 'Zweihundert'], [300, 'Dreihundert'], [400, 'Vierhundert'], [500, 'Halbes Tausend'], [750, 'Dreiviertel'], [1000, 'Tausendsassa'], [2000, 'Zweitausend'], [3000, 'Dreitausend'], [5000, 'Fünftausend'], [10000, 'Zehntausend Runden']]),
+        ladder('images', 'Bilder', 'Bilder', 'umgewandelt', 3140, [[1, 'Klick!'], [10, 'Ein Fotostreifen'], [50, 'Diashow'], [100, 'Fotoalbum'], [250, 'Bildband'], [500, 'Galerie'], [1000, 'Tausend Bilder'], [2500, 'Ausstellung'], [5000, 'Bildarchiv'], [10000, 'Zehntausend Bilder'], [25000, 'Museum'], [50000, 'Bilderflut'], [100000, 'Hunderttausend Bilder'], [250000, 'Pixelozean'], [500000, 'Halbe Million Bilder']]),
+        ladder('talks', 'Aufgeschrieben', 'Mal', 'mit {name} gesprochen', 12, [[1, 'Ich bin ganz Ohr'], [5, 'Plauderstunde'], [10, 'Gesprächspartner'], [25, 'Stammtisch'], [50, 'Vertrauensperson'], [100, 'Hundert Gespräche'], [200, 'Protokollführung'], [300, 'Sitzungsmarathon'], [400, 'Die Stimme im Büro'], [500, 'Fünfhundert Gespräche'], [750, 'Dauergast im Ohr'], [1000, 'Tausend und ein Gespräch']]),
+        ladder('fonts', 'Schriften', 'Schriften', 'zu WOFF2 gepackt', 0, [[1, 'Schriftsetzer'], [10, 'Setzkasten'], [50, 'Schriftmusterbuch'], [100, 'Typo-Nerd'], [250, 'Druckerei'], [500, 'Gutenberg'], [1000, 'Font-Foundry']]),
+        ladder('tables', 'Tabellen', 'Tabellen', 'umgewandelt', 600, [[1, 'Zellenkunde'], [10, 'Kalkulation'], [50, 'Controlling'], [100, 'Buchhaltung'], [500, 'Excel-Flüsterer']]),
+      ],
+      secrets: [secret('wilma-1', 'Katzenmensch', 'Wilma gestreichelt', true), secret('xmas', 'Stille Nacht', 'An Heiligabend umgewandelt', true), ...Array.from({ length: 25 }, (_, i) => secret(`s${i}`, '', '', false))],
+    });
+    const newsParam = q.get('news');
+    let newsGiven = false;
+    const news = () => {
+      if (newsGiven || newsParam === null) return { achievements: [], rank: null };
+      newsGiven = true;
+      const s = shelf(), all = s.boards.flatMap(b => b.trophies).filter(t => t.unlocked);
+      return newsParam === 'welcome'
+        ? { achievements: all, rank: s.rank }
+        : { achievements: [all[0], s.secrets[0]], rank: s.rank };
+    };
+    Object.assign(commands, { stats_shelf: shelf, stats_news: news, stats_event: () => {} });
 
     if (addonParam === 'installing') setTimeout(() => commands.install_transcription(), 200);
 

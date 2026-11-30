@@ -65,7 +65,7 @@ body { display: grid; place-items: center; }
 [hidden] { display: none !important; }
 
 /* 9-slice frames get their border-image from app.js (cut out of ui.png). */
-.bubble, .answer, #portrait, #panel, .btn { border-style: solid; image-rendering: pixelated; }
+.bubble, .answer, #portrait, #panel, .btn, #help { border-style: solid; image-rendering: pixelated; }
 
 /* Wolfgang's speech bubble */
 #say {
@@ -117,13 +117,16 @@ body { display: grid; place-items: center; }
   cursor: pointer;
   font-size: calc(5.5 * var(--u));
   line-height: 1.2;
-  padding: calc(1.5 * var(--u)) calc(5 * var(--u));
+  /* The frame's yellow face is rows 1 … n−3 (two rows of shade and the outline below), so
+     its middle sits one scene pixel above the box's: 2 more below than above centres the
+     text on the face, like the „?“ of #help. Same heights as before. */
+  padding: calc(0.5 * var(--u)) calc(5 * var(--u)) calc(2.5 * var(--u));
 }
-.answer.small { font-size: calc(4.6 * var(--u)); padding: calc(0.5 * var(--u)) calc(3 * var(--u)); }
+.answer.small { font-size: calc(4.6 * var(--u)); line-height: 1; padding: 0 calc(3 * var(--u)) calc(2 * var(--u)); }
 .answer .cursor {
   position: absolute;
   left: calc(-8 * var(--u));
-  top: 50%;
+  top: calc(50% - 1 * var(--u)); /* the face's middle, see .answer */
   transform: translateY(-50%);
   width: calc(6 * var(--u));
   height: calc(7 * var(--u));
@@ -183,6 +186,42 @@ body { display: grid; place-items: center; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: calc(3 * var(--u)); margin-bottom: calc(1.5 * var(--u)); }
 .row .label { flex: 1; }
 .seg { display: flex; gap: var(--u); flex-wrap: wrap; justify-content: flex-end; }
+/* The ? button bottom left: the yellow frame of „Dateien auswählen …“, not part of the scene.
+   15×15 scene pixels; the frame's face is rows 1–11 (2 rows of shade below). The „?“ is
+   typed in the button's own font and size (Pixelify Sans, like .answer.small) and centred
+   on that face. Positions are relative to the inside of the 4-pixel border. */
+#help {
+  left: calc(5 * var(--u));
+  bottom: calc(5 * var(--u));
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+  box-sizing: border-box;
+  cursor: pointer;
+  z-index: 4;
+}
+#help span {
+  position: absolute;
+  left: calc(-4 * var(--u));
+  top: calc(-3 * var(--u));
+  width: calc(15 * var(--u));
+  height: calc(11 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(4.6 * var(--u));
+  line-height: 1;
+  color: var(--ink);
+}
+/* Wolfgang's mood portrait has that corner while he talks. */
+#portrait:not([hidden]) ~ #help { display: none; }
+
+/* The help text in the panel */
+.help h4 { margin: calc(4 * var(--u)) 0 calc(1 * var(--u)); font-size: calc(5.6 * var(--u)); }
+.help p { margin: 0 0 calc(1.5 * var(--u)); line-height: 1.35; }
+.help ul { margin: 0 0 calc(1.5 * var(--u)); padding-left: calc(5 * var(--u)); line-height: 1.35; }
+.help li { margin-bottom: calc(1 * var(--u)); }
+.help code { font-family: inherit; font-weight: 600; }
+
 .btn {
   cursor: pointer;
   font-size: calc(4.8 * var(--u));
@@ -270,3 +309,62 @@ body { display: grid; place-items: center; }
 /* „Meine Standards ▸“ in the settings: the heading of the folded defaults */
 .row.fold { margin-top: calc(2.5 * var(--u)); }
 .row.fold .label { cursor: pointer; font-weight: 600; }
+
+/* ── The trophy shelf (the bookcase) ─────────────────────────────────── */
+.rank { margin-bottom: calc(3 * var(--u)); }
+.rank-top { display: flex; justify-content: space-between; align-items: baseline; gap: calc(3 * var(--u)); }
+.rank-top .muted { white-space: nowrap; }
+.xp { height: calc(4 * var(--u)); border: var(--u) solid var(--ink); background: #dccab0; margin: var(--u) 0; }
+.xp > div { height: 100%; background: var(--mustard); box-shadow: inset 0 calc(-1 * var(--u)) 0 #b4792b; }
+.xp.thin { height: calc(2.5 * var(--u)); border-width: calc(0.5 * var(--u)); margin: calc(0.5 * var(--u)) 0 0; }
+.xp.thin > div { box-shadow: none; }
+.numbers { display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(1.5 * var(--u)); margin-bottom: calc(3 * var(--u)); }
+.numbers div { display: flex; flex-direction: column; align-items: center; background: rgba(92, 58, 34, .1); padding: var(--u) 0; }
+.numbers b { font-size: calc(5.5 * var(--u)); font-weight: 600; white-space: nowrap; }
+.numbers span { font-size: calc(4 * var(--u)); opacity: .7; }
+.board { margin-bottom: calc(3 * var(--u)); }
+.board-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; border-bottom: calc(0.5 * var(--u)) solid rgba(92, 58, 34, .35); margin-bottom: var(--u); }
+.board-head .muted { font-weight: 400; }
+/* The trophies stand on a wooden board, like in the bookcase. */
+.cups { display: flex; flex-wrap: wrap; gap: calc(1.5 * var(--u)); padding: 0 var(--u) calc(1.5 * var(--u)); box-shadow: inset 0 calc(-1.5 * var(--u)) 0 var(--wood); }
+.cup { width: calc(11 * var(--u)); height: calc(12 * var(--u)); image-rendering: pixelated; }
+.cup:hover { transform: translateY(calc(-1 * var(--u))); }
+.board .next { margin-top: var(--u); font-size: calc(4.4 * var(--u)); }
+.board .next .muted { font-size: inherit; }
+#trophy-tip {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  z-index: 20;
+  max-width: calc(120 * var(--u));
+  font-size: calc(4.5 * var(--u));
+  line-height: 1.3;
+  color: var(--paper);
+  background: rgba(28, 12, 22, .92);
+  padding: var(--u) calc(2.5 * var(--u));
+}
+#trophy-tip b { font-weight: 600; }
+#trophy-tip .muted { font-size: inherit; }
+
+/* Toasts: on the right under the bubble, one at a time */
+#toasts { right: calc(4 * var(--u)); top: calc(54 * var(--u)); z-index: 30; pointer-events: none; }
+.toast {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  min-width: calc(96 * var(--u));
+  max-width: calc(120 * var(--u));
+  padding: calc(1.5 * var(--u)) calc(4 * var(--u));
+  border-style: solid;
+  image-rendering: pixelated;
+  animation: toast-in .35s steps(6) both;
+}
+.toast.out { animation: toast-out .35s steps(6) both; }
+@keyframes toast-in { from { transform: translateX(calc(130 * var(--u))); } to { transform: none; } }
+@keyframes toast-out { from { transform: none; } to { transform: translateX(calc(130 * var(--u))); } }
+.toast img { width: calc(22 * var(--u)); height: calc(24 * var(--u)); image-rendering: pixelated; flex: none; }
+.toast .star-badge { font-size: calc(14 * var(--u)); line-height: 1; color: var(--mustard); text-shadow: var(--u) var(--u) 0 var(--wood); flex: none; }
+.toast.plain { justify-content: center; text-align: center; }
+.toast .kicker { font-size: calc(4.2 * var(--u)); opacity: .7; }
+.toast .title { font-size: calc(5.8 * var(--u)); font-weight: 600; line-height: 1.15; }
+.toast .sub { font-size: calc(4.4 * var(--u)); opacity: .8; }

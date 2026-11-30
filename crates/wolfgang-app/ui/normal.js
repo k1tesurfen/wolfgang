@@ -6,7 +6,7 @@
 
 const Normal = (() => {
   let api, tauri, character;
-  let view = 'empty';    // empty | cards | settings | check
+  let view = 'empty';    // empty | cards | settings | check | help
   let back = 'empty';    // where „Fertig“ in the settings goes
   let desk = null;       // what the drop looks like (DeskView from Rust)
   let cards = {};        // the choices per pile
@@ -22,6 +22,7 @@ const Normal = (() => {
   let updating = null;   // { done, total } while it downloads
   let addon = null, addonDone = 0, addonNote = '';
   let standardsOpen = false;
+  let news = null;       // what's new since the last update (changelog.json), until closed
 
   const $ = id => document.getElementById(id);
 
@@ -45,6 +46,7 @@ const Normal = (() => {
   const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
   const icons = {
     drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>',
+    help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.3-2.5 3.9"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   };
 
@@ -81,6 +83,7 @@ const Normal = (() => {
     });
 
     draw();
+    api.invoke('news_pending', { mode: 'normal' }).then(n => { news = n?.items.length ? n : null; drawNews(); }).catch(() => {});
     if (tauri) {
       takePending();
       setTimeout(() => api.invoke('frontend_ready', { errors: opts.errors, scale: 1 }), 1200);
@@ -106,10 +109,59 @@ const Normal = (() => {
     const main = $('n-main');
     main.innerHTML = '';
     if (view === 'settings') main.append(...settingsView());
+    else if (view === 'help') main.append(helpView());
     else if (view === 'check') main.append(checkView());
     else if (view === 'cards') main.append(...cardsView());
     else main.append(dropZone());
     drawBar();
+    drawNews();
+  }
+
+  /* ── Help: what this app can do, in place of the drop zone ───────────── */
+
+  function openHelp() {
+    if (view === 'help') return;
+    if (view !== 'settings') back = view;
+    view = 'help';
+    $('n-dialog')?.remove();
+    draw();
+    $('n-main').scrollTop = 0;
+  }
+
+  function closeHelp() {
+    view = back === 'help' || back === 'settings' ? 'empty' : back;
+    draw();
+  }
+
+  function helpView() {
+    return el('section.panel.help', {}, el('h2', { text: `Was ${character.name} kann` }), el('div', { html: Help.html(false, character.name) }));
+  }
+
+  /* ── What's new: a note in the corner, only over the empty drop zone ──── */
+
+  // What „Zeig mal“ can open here; other targets (the trophy shelf …) get no button.
+  const NEWS_SHOW = { settings: () => openSettings() };
+
+  function drawNews() {
+    $('n-news')?.remove();
+    if (!news || view !== 'empty') return;
+    // Stays (also after a restart) until it's closed; never in the way of working.
+    const close = then => () => {
+      news = null;
+      api.invoke('news_seen', { mode: 'normal' }).catch(() => {});
+      drawNews();
+      then?.();
+    };
+    const items = news.items.map(i => el('li', {},
+      el('span', { text: i.text.replaceAll('{name}', character.name) }),
+      NEWS_SHOW[i.show] && el('button.pill.small', { text: 'Zeig mal', onclick: close(NEWS_SHOW[i.show]) })));
+    if (news.more) items.push(el('li.more', {}, el('span', { text: '… und noch ein paar Kleinigkeiten' })));
+    $('n-app').append(el('aside', { id: 'n-news' },
+      el('div.head', {},
+        el('span.tag', { text: 'Neu' }),
+        el('span', { text: `Version ${news.items[0].version}` }),
+        el('button.x', { text: '×', title: 'Schließen', 'aria-label': 'Schließen', onclick: close() })),
+      el('ul.news', {}, items)));
   }
 
   function dropZone() {
@@ -126,13 +178,13 @@ const Normal = (() => {
     bar.innerHTML = '';
     const status = el('div.status');
     const right = [];
-    if (view === 'settings') {
-      bar.append(status, el('button.pill.primary', { text: 'Fertig', onclick: closeSettings }));
+    if (view === 'settings' || view === 'help') {
+      bar.append(status, el('button.pill.primary', { text: 'Fertig', onclick: view === 'help' ? closeHelp : closeSettings }));
       return;
     }
     const gear = el('button.pill.icon.quiet', { title: 'Einstellungen (⌘,)', html: icons.gear, onclick: openSettings });
     if (update) gear.append(el('span', { style: 'position:absolute;margin:-18px 0 0 18px;width:7px;height:7px;border-radius:50%;background:var(--accent)' }));
-    bar.append(gear, status);
+    bar.append(gear, el('button.pill.icon.quiet', { title: `Was kann ${character.name}? (?)`, 'aria-label': 'Hilfe', html: icons.help, onclick: openHelp }), status);
 
     if (running) {
       const p = progress || { done: 0, total: 0, fraction: 0, current: '' };
@@ -616,8 +668,8 @@ const Normal = (() => {
     back = view;
     view = 'settings';
     standardsOpen = false;
-    const [d, presets, about, a] = await Promise.all([api.invoke('settings'), api.invoke('presets'), api.invoke('about'), api.invoke('transcription')]);
-    Object.assign(openSettings, { d, presets, about });
+    const [d, presets, about, a, oton] = await Promise.all([api.invoke('settings'), api.invoke('presets'), api.invoke('about'), api.invoke('transcription'), api.invoke('oton_status').catch(() => null)]);
+    Object.assign(openSettings, { d, presets, about, oton, otonNote: '' });
     addon = a;
     draw();
     $('n-main').scrollTop = 0;
@@ -690,6 +742,19 @@ const Normal = (() => {
     }
     if (addonNote) general.append(field('', el('span', { text: addonNote, style: 'color:var(--error)' })));
 
+    // oton: the reel in the menu bar records meetings; it ships with the app and runs on its own.
+    const oton = openSettings.oton;
+    if (oton?.available) {
+      general.append(field('Aufnahme in der Menüleiste', seg([['An', true], ['Aus', false]], oton.running, async on => {
+        if (on === oton.running) return;
+        try {
+          openSettings.oton = await api.invoke('set_oton', { on });
+          openSettings.otonNote = on ? 'Die Spule ist in der Menüleiste: Klick nimmt auf, nochmal Klick schreibt auf.' : '';
+        } catch (e) { openSettings.otonNote = String(e); }
+        redraw();
+      }), el('span.hint', { text: openSettings.otonNote || 'oton nimmt Besprechungen auf und schreibt sie danach sofort auf. Das Transkript kommt mit Prompt für Gemini.' })));
+    }
+
     general.append(field('Kommandozeile', about.cli_installed ? el('span', { text: 'wolfgang ist installiert ✓' }) : el('button.pill', { text: 'wolfgang installieren', onclick: async () => {
       try { openSettings.about = await api.invoke('install_cli'); openSettings.cliNote = 'Fertig! „wolfgang“ in einem neuen Terminalfenster ausprobieren.'; }
       catch (e) { openSettings.cliNote = String(e); }
@@ -739,8 +804,10 @@ const Normal = (() => {
     if (e.metaKey && e.key === 'Enter' && view === 'cards' && !result) { e.preventDefault(); run(); return; }
     if (typing) return;
     if (e.metaKey && e.key === 'v') { e.preventDefault(); pasteUrl(); return; }
+    if (e.key === '?' && !e.metaKey) { e.preventDefault(); view === 'help' ? closeHelp() : openHelp(); return; }
     if (e.key === 'Escape') {
-      if (view === 'settings') closeSettings();
+      if (view === 'help') closeHelp();
+      else if (view === 'settings') closeSettings();
       else if (view === 'check' || (view === 'cards' && !running)) reset();
       else return;
       e.preventDefault();

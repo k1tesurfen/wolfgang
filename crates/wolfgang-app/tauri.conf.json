@@ -43,13 +43,14 @@
     "category": "public.app-category.graphics-design",
     "copyright": "© artismedia",
     "macOS": {
-      "minimumSystemVersion": "13.0",
+      "minimumSystemVersion": "14.0",
       "signingIdentity": "-",
       "files": {
         "MacOS/wolfgang": "../../target/release/wolfgang",
         "MacOS/ffmpeg": "../../target/ffmpeg/bin/ffmpeg",
         "MacOS/ffprobe": "../../target/ffmpeg/bin/ffprobe",
-        "Resources/LICENSE-ffmpeg.txt": "../../target/ffmpeg/LICENSE-ffmpeg.txt"
+        "Resources/LICENSE-ffmpeg.txt": "../../target/ffmpeg/LICENSE-ffmpeg.txt",
+        "Library/LoginItems/oton.app": "../../target/oton/oton.app"
       }
     },
     "createUpdaterArtifacts": true

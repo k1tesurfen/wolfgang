@@ -6,8 +6,9 @@
 
 <p align="center">
   <b>Wolfgang wandelt um, damit du's nicht musst.</b><br>
-  Bilder, Videos, Audio, Tabellen und Schriften – fürs Web oder fürs Archiv.<br>
-  <sub>Für Macs mit Apple-Chip · macOS 13 oder neuer · Deutsch · ganz ohne Zusatzinstallationen</sub>
+  Bilder, Videos, Audio, PDFs, Tabellen und Schriften – fürs Web oder fürs Archiv.<br>
+  Dazu: Besprechungen aufnehmen und aufschreiben, Webseiten prüfen.<br>
+  <sub>Für Macs mit Apple-Chip · macOS 14 oder neuer · Deutsch · ganz ohne Zusatzinstallationen</sub>
 </p>
 
 <p align="center">
@@ -29,17 +30,20 @@ daneben. **Deine Originale fasst er dabei nie an.**
 
 ## Was Wolfgang kann
 
-| | |
+### 1. Dateien umwandeln
+
+Dateien oder ganze Ordner ins Fenster ziehen, Wolfgang fragt kurz nach, was du willst, und legt alles
+fertig in einen Ordner `wolfgang_output`. Mehr dazu unter [Gut zu wissen beim Umwandeln](#gut-zu-wissen-beim-umwandeln).
+
+| Du gibst ihm | Er macht daraus |
 |---|---|
-| **Bilder fürs Web** | WebP oder AVIF, auf die richtige Größe gebracht, ohne Metadaten (auch kein GPS), mit Dateinamen, die Google mag: `hotel-seeblick-terrasse-0001.webp` |
-| **Bilder hochwertig behalten** | nur ein anderes Format (JPG, WebP, AVIF, PNG) – Originalgröße, Farbprofil bleibt erhalten |
-| **Videos fürs Web** | MP4 (läuft überall) oder WebM (kleiner), in 720p, 1080p oder Originalgröße, auf Wunsch ohne Ton und mit Vorschaubild. iPhone-Videos in HDR sehen danach nicht flau aus. Animierte GIFs werden auch zu Videos – viel kleiner, gleicher Look. |
+| **Bilder** – fürs Web | WebP oder AVIF, auf die richtige Größe gebracht, ohne Metadaten (auch kein GPS), mit Dateinamen, die Google mag: `hotel-seeblick-terrasse-0001.webp` |
+| **Bilder** – hochwertig | nur ein anderes Format (JPG, WebP, AVIF, PNG) – Originalgröße, Farbprofil bleibt erhalten |
+| **Videos** | MP4 (läuft überall) oder WebM (kleiner), in 720p, 1080p oder Originalgröße, auf Wunsch ohne Ton und mit Vorschaubild. iPhone-Videos in HDR sehen danach nicht flau aus. Animierte GIFs werden auch zu Videos – viel kleiner, gleicher Look |
 | **Audio** | MP3 oder AAC – passend eingestellt für Sprache (Podcast, Interview) oder Musik. Sprache wird dabei gleich laut gemacht: die leise und die laute Aufnahme klingen hinterher gleich |
-| **Besprechungen aufschreiben** | schreibt auf, was in einer Aufnahme gesagt wird (Video oder Audio) – als Textdatei, auf Wunsch mit Zeitangaben. Läuft komplett auf deinem Mac, nichts geht ins Internet. Braucht einmal ein Zusatzmodul aus den Einstellungen |
-| **PDFs** | holt die Fotos und Grafiken aus einem PDF (z. B. der Broschüre vom Kunden) – so, wie sie drin sind, Seite für Seite nummeriert. Oder macht das ganze PDF kleiner für den Download: aus der 30-MB-Druckdatei wird eine handliche fürs Web |
+| **PDFs** | holt die Fotos und Grafiken heraus – so, wie sie drin sind, Seite für Seite nummeriert. Oder macht das ganze PDF kleiner für den Download: aus der 30-MB-Druckdatei wird eine handliche fürs Web |
 | **Tabellen** | Excel (auch alte XLS und LibreOffice-ODS) wird CSV – ein Blatt, eine Datei –, und CSV wird Excel. Dabei rät Excel nichts um: Postleitzahlen behalten ihre Null vorne, und nichts wird zum Datum, was keins ist |
 | **Schriften** | TTF, OTF und WOFF werden zu WOFF2 – eins zu eins, nichts wird weggelassen, und hinterher Glyphe für Glyphe nachgeprüft |
-| **Webseiten prüfen** | Adresse kopieren, im Büro ⌘V drücken: Wolfgang prüft DNS, Weiterleitungen und jeden Server einzeln und sagt, ob's am DNS, am Server oder an WordPress liegt – mit einem ausgedruckten Bericht zum Kopieren |
 
 **Er liest fast alles:**
 JPG, PNG, HEIC, AVIF, WebP, GIF, TIFF und Kamera-RAW (CR2, CR3, NEF, ARW, DNG) ·
@@ -47,9 +51,31 @@ MP4, MOV, M4V, MKV, WebM, AVI, MTS, MPG, WMV, 3GP ·
 WAV, AIFF, FLAC, M4A, MP3, AAC, OGG, Opus, CAF, WMA ·
 PDF · XLSX, XLS, ODS, CSV · TTF, OTF, WOFF
 
-Wolfgang gibt es als **App** – ein kleines Pixel-Büro, in dem du mit ihm redest – und als
-**Kommandozeile** `wolfgang` für Skripte und Terminal-Fans. Beide führen dasselbe Gespräch und
-teilen sich Einstellungen und Vorlagen.
+### 2. Besprechungen aufschreiben
+
+Eine Aufnahme hinlegen (Video oder Audio), und Wolfgang schreibt auf, was gesagt wird – als
+Textdatei, auf Wunsch mit Zeitangaben. Läuft komplett auf deinem Mac, nichts geht ins Internet.
+[Mehr dazu](#besprechungen-aufschreiben)
+
+### 3. Besprechungen aufnehmen: oton
+
+Eine Tonband-Spule in der Menüleiste: klicken, aufnehmen, nochmal klicken – das Transkript ist
+sofort fertig, mit einem Klick für Gemini kopiert. [Mehr dazu](#besprechungen-aufnehmen-oton)
+
+### 4. Webseiten prüfen
+
+Adresse kopieren, ⌘V drücken: Wolfgang prüft DNS, Weiterleitungen und jeden Server einzeln und sagt,
+ob's am DNS, am Server oder an WordPress liegt – mit einem Bericht zum Kopieren.
+[Mehr dazu](#webseiten-prüfen-guck-mal-die-seite)
+
+### Und so benutzt du ihn
+
+- als **App** mit Pixel-Büro, in dem du mit Wolfgang redest (und Trophäen sammelst) –
+  oder im **Normalen Modus** als schlichtes Werkzeug ohne Spiel
+- als **Kommandozeile** `wolfgang` für Skripte und Terminal-Fans. App und Kommandozeile führen
+  dasselbe Gespräch und teilen sich Einstellungen und Vorlagen.
+
+Was er alles kann, zeigt Wolfgang auch selbst: der **?**-Knopf unten links.
 
 ---
 
@@ -62,10 +88,10 @@ teilen sich Einstellungen und Vorlagen.
 **Was dein Mac braucht:**
 
 - einen **Apple-Chip** (M1, M2, M3, M4 …). Auf Macs mit Intel-Prozessor läuft Wolfgang nicht.
-- **macOS 13 Ventura** oder neuer
+- **macOS 14 Sonoma** oder neuer
 
 Nachschauen kannst du das im Apple-Menü (oben links) → **Über diesen Mac**: Steht bei „Chip“ etwas mit
-„Apple M…“ und bei „macOS“ eine 13 oder höher, passt alles.
+„Apple M…“ und bei „macOS“ eine 14 oder höher, passt alles.
 
 1. Auf den Knopf oben klicken – das lädt `Wolfgang.dmg`, immer die neueste Version.
    (Ältere Versionen gibt's auf der [Releases-Seite](../../releases).)
@@ -95,6 +121,9 @@ Um Updates musst du dich nicht kümmern. Wolfgang schaut beim Start selbst nach,
 was Neues gibt, fragt er: *„Psst – es gibt 'nen neuen Wolfgang …“* Ein Klick, kurz warten,
 fertig. Wer „Später“ sagt, findet das Angebot wieder, wenn man auf Wolfgang klickt.
 (Das klappt ab Version 2.1. Von 2.0 aus einmal die neue `.dmg` von Hand installieren.)
+
+Nach einem Update erzählt Wolfgang einmal kurz, was er jetzt Neues kann (im normalen Modus steht
+es unten rechts in einer kleinen Notiz). Mit „Alles klar“ oder × ist es weg.
 
 ---
 
@@ -134,7 +163,7 @@ rüber – mit „📂 Im Finder zeigen“ bist du direkt da.
 | Kaffeepause | auf die **Tasse** klicken |
 | Wilma | die orange Bürokatze wohnt in ihrem Kissen unterm Schreibtisch. Meistens schläft sie, manchmal macht sie eine Runde durchs Büro. Streicheln: draufklicken |
 | Größer / kleiner | **⌘+** / **⌘−** oder „Bürogröße“ in den Einstellungen (Wolfgang merkt sich die Größe), **⌘0** = Standard |
-| Alle Tastenkürzel | **?** |
+| Hilfe und alle Tastenkürzel | der gelbe **?**-Knopf unten links, oder die Taste **?** |
 
 **Für Tastatur- und Vim-Leute:** Wolfgang lässt sich komplett ohne Maus bedienen. Zusätzlich zu den
 Pfeiltasten gibt's **j k** (runter, rauf), **l** (antworten), **h** (zurück), **g G** (erste, letzte
@@ -152,11 +181,12 @@ Videos, Audio, PDFs …). Auf jeder Karte wählst du zuerst, was passieren soll 
 hochwertig, MP4, aufschreiben … –, dann klappen die passenden Einstellungen auf, vorbelegt wie
 beim letzten Mal. Oben gibt es die Vorlagen, unten rechts **Konvertieren**. **⌘V** auf der leeren
 Fläche prüft eine Webseite. Zurück ins Büro geht's in den Einstellungen (Zahnrad unten links,
-oder **⌘,**) mit „Spiel-Modus“. Jede App merkt sich ihren Modus und ihre Fenstergröße.
+oder **⌘,**) mit „Spiel-Modus“. Das Fragezeichen daneben zeigt, was Wolfgang alles kann. Jede App
+merkt sich ihren Modus und ihre Fenstergröße.
 
 ---
 
-## Gut zu wissen
+## Gut zu wissen beim Umwandeln
 
 **Wohin kommt alles?** Immer in einen Ordner `wolfgang_output` dort, wo deine Dateien liegen:
 Gibst du Wolfgang einen Ordner, landet `wolfgang_output` *in* diesem Ordner. Gibst du ihm einzelne
@@ -210,8 +240,21 @@ im alten Windows-Format (wie deutsches Excel es speichert), und macht daraus ein
 Dabei entscheidet Wolfgang selbst, was eine Zahl ist: nur echte Zahlen (`12`, `3,50` in
 Semikolon-Dateien) werden Zahlen, alles andere bleibt genau so stehen – `01067`, `1-2`, `01.03.2024`.
 
-**Besprechungen aufschreiben:** Leg die Aufnahme auf den Tisch (Video oder Audio) und nimm bei
-der ersten Frage die letzte Antwort, *„Nur aufschreiben, was gesagt wird“*. Wolfgang fragt dann
+**Nochmal ablegen:** Gibst du Wolfgang denselben Ordner noch einmal, erkennt er, was schon fertig
+ist – *„Moment, die kenn ich doch!“* – und macht auf Wunsch nur die neuen Dateien.
+
+**Schriften** werden nach ihren eigenen Angaben benannt (`inter-700-italic.woff2`).
+
+**Einstellungen und Vorlagen** liegen in `~/Library/Application Support/Wolfgang/settings.json`
+und gelten für App und Kommandozeile gemeinsam.
+
+---
+
+## Mehr als umwandeln
+
+### Besprechungen aufschreiben
+
+Leg die Aufnahme auf den Tisch (Video oder Audio) und nimm bei der ersten Frage die letzte Antwort, *„Nur aufschreiben, was gesagt wird“*. Wolfgang fragt dann
 noch, ob vor jedem Absatz eine Zeitangabe stehen soll (`[00:12:30]`), und legt eine Textdatei mit
 dem Namen der Aufnahme in `wolfgang_output`. Eine Stunde Besprechung dauert etwa 4 Minuten.
 Er hört auf Deutsch zu (englische Wörter dazwischen schreibt er englisch) und überspringt
@@ -220,7 +263,31 @@ lies da lieber nochmal drüber. Dafür braucht er einmal ein Zusatzmodul (575 MB
 Einstellungen (**Computer**) bei „Besprechungen aufschreiben“ auf *Installieren*. Alles läuft auf
 deinem Mac, die Aufnahme verlässt ihn nicht.
 
-**Webseiten prüfen („Guck mal, die Seite“):** Eine Adresse kopieren (`kunde.de`, `https://www.kunde.de/kontakt` …)
+### Besprechungen aufnehmen: oton
+
+**oton** kommt mit Wolfgang: eine kleine Tonband-Spule in der Menüleiste. Einschalten unter
+**Einstellungen → Aufnahme in der Menüleiste** (braucht das Zusatzmodul fürs Aufschreiben).
+
+1. **Klick** auf die Spule: oton nimmt auf, die Spule dreht sich.
+2. **Nochmal klicken**: Aufnahme fertig, oton schreibt sofort auf, was gesagt wurde.
+3. Mitteilung **„Transkript fertig“** → **Für Gemini kopieren**: Prompt und Transkript liegen in der Zwischenablage.
+4. In [Gemini](https://gemini.google.com/app) einfügen, Enter.
+
+oton läuft für sich: Die Aufnahme geht weiter, wenn Wolfgang zu ist, und es startet bei der Anmeldung
+mit. **Rechtsklick** auf die Spule öffnet das Menü (Mikrofon wählen, letzte Transkripte, Prompt
+bearbeiten, Einrichtung). Im Terminal: `ot start`, `ot stop`, `ot copy`, `ot list`, `ot mic`
+(einrichten über Rechtsklick → Einrichtung). Alfred: Stichwort `ot`.
+
+Transkripte liegen in `~/oton/transcriptions`, die Aufnahmen in `~/oton/recordings`. Aufnahme und
+Aufschreiben laufen komplett auf deinem Mac; erst wenn du das Transkript in Gemini einfügst, verlässt
+es den Rechner. Wer andere aufnimmt, fragt vorher.
+
+Updates kommen mit Wolfgang – nie mitten in einer Aufnahme. Die frühere eigene oton-App ersetzt Wolfgang
+beim ersten Start von selbst (Mikrofon-Erlaubnis und Einstellungen bleiben).
+
+### Webseiten prüfen („Guck mal, die Seite“)
+
+Eine Adresse kopieren (`kunde.de`, `https://www.kunde.de/kontakt` …)
 und im leeren Büro ⌘V drücken. Wolfgang fragt die eigenen Nameserver der Domain (die Wahrheit),
 Cloudflare, Google, Quad9 und den Mac selbst – sehen die etwas anderes, ist eine DNS-Änderung noch
 nicht überall angekommen, und er sagt, wie lange das noch dauern kann. Dann folgt er der Anfrage
@@ -231,14 +298,6 @@ selbst guckt er nach Fehlern, WordPress' Wartungsmodus und `noindex`. Oben sagt 
 was los ist; darunter kommt der Bericht wie frisch aus dem Nadeldrucker – zum Scrollen, Kopieren
 (etwa für die Mail an den Hoster) und mit × wieder weg. Geprüft wird von deinem Netz aus; Zertifikate
 schaut er sich nicht an (die erneuern sich bei euch von selbst).
-
-**Nochmal ablegen:** Gibst du Wolfgang denselben Ordner noch einmal, erkennt er, was schon fertig
-ist – *„Moment, die kenn ich doch!“* – und macht auf Wunsch nur die neuen Dateien.
-
-**Schriften** werden nach ihren eigenen Angaben benannt (`inter-700-italic.woff2`).
-
-**Einstellungen und Vorlagen** liegen in `~/Library/Application Support/Wolfgang/settings.json`
-und gelten für App und Kommandozeile gemeinsam.
 
 ---
 
@@ -333,6 +392,8 @@ cargo run --release -p wolfgang-app              # App
 cargo install tauri-cli --version "^2" --locked  # einmalig, für das Paket:
 scripts/build-app.sh                             # → target/release/bundle/dmg/*.dmg (Wolfgang)
 scripts/build-app.sh ully                        # dasselbe als Ully (oder burgunde)
+scripts/test-oton.sh                             # oton (Swift): Tests, mit einem echten Durchlauf durch Wolfgang
+scripts/make-oton-cert.sh                        # einmalig: Signier-Identität „oton Local“ (gibt's auf dem Release-Mac schon)
 ./install.sh                                     # nur die Kommandozeile nach /usr/local/bin
 ```
 
@@ -343,6 +404,7 @@ scripts/build-app.sh ully                        # dasselbe als Ully (oder burgu
 | `crates/wolfgang-check` | „Guck mal, die Seite“: eigener kleiner DNS-Client, Weiterleitungen, jede Adresse einzeln, der Bericht |
 | `dialogue/de.yaml` | **alles, was Wolfgang sagt** – zum Ausprobieren ohne neu zu bauen: `WOLFGANG_DIALOGUE=dialogue/de.yaml wolfgang …` |
 | `crates/wolfgang-cli` | der Befehl `wolfgang` |
+| `oton/` | oton, die Aufnahme in der Menüleiste (Swift): Aufnahme, Mikrofonwahl, `ot`, Alfred. Kommt in `Wolfgang.app/Contents/Library/LoginItems/`, Wolfgang installiert es nach `~/Library/Application Support/oton/oton.app` (Entscheidungen: `oton/CONCEPT.md`) |
 | `crates/wolfgang-app` | die App (Tauri 2, Oberfläche in `ui/` als schlichtes HTML/CSS/JS) |
 | `crates/wolfgang-art` | baut die Pixel-Art, siehe [`assets/pixel/README.md`](assets/pixel/README.md) |
 | `characters.json` | die drei Figuren – Wolfgang, Ully, Burgunde: Name, App-Kennung, Update-Datei, ob sie schon mit veröffentlicht werden |
@@ -394,6 +456,13 @@ als `Wolfgang.dmg` für den Download-Knopf), die signierten Update-Dateien (`Wol
 `latest.json` bzw. `latest-ully.json` …) und den Text aus `.github/release-body.md` hoch. Sobald das Release veröffentlicht ist, bieten alle installierten
 Wolfgangs das Update an. Ist kein passender Mac da: GitHub → Actions → „Release (fallback)“ →
 Run workflow mit dem Tag; das baut dort und legt einen Entwurf an.
+
+**Was ist neu?** Bringt eine Version etwas, das die Leute wissen sollten, kommt vorher ein Eintrag
+in `changelog.json` (oben im Repo): Version, für welchen Modus (`office`, `normal`, `both`), ein
+Satz von Wolfgang (Ich-Form, `{name}` wird zu Ully/Burgunde) und ein sachlicher für den normalen
+Modus, optional `show` für „Zeig mal“. Versionen ohne Eintrag bleiben still. Ausprobieren im
+Testbau: `open --env WOLFGANG_NEWS_AS=2.3.8 target/release/bundle/macos/Wolfgang.app`; was gesehen
+wurde, steht in `news.json` neben den Einstellungen.
 
 **Update-Schlüssel:** Updates werden mit einem eigenen Schlüssel signiert (nicht Apple). Er liegt
 als Secret `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`) im GitHub-Repo und lokal in

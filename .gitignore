@@ -6,3 +6,10 @@
 
 # Working copies for painting sprites (wolfgang-art to-png); the .sprite files are the source
 /assets/pixel/edit/
+
+# oton (Swift): build folders
+/oton/.build/
+/oton/.swiftpm/
+
+# Scratch pad for quick visual tests and comparisons (never committed)
+/research/

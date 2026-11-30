@@ -211,3 +211,31 @@ fn save(ui: &Ui, store: &UserStore, path: &Path) {
         ui.error(&format!("Konnte nicht speichern: {e}"));
     }
 }
+
+/// `wolfgang stats`: the trophy shelf, as text. (Announcing new trophies is the office's job.)
+pub fn stats(ui: &Ui, json: bool) -> ExitCode {
+    let path = wolfgang_core::stats::default_path();
+    let s = wolfgang_core::stats::Stats::load(&path);
+    let shelf = wolfgang_core::stats::shelf(&s);
+    let name = &wolfgang_core::character::current().name;
+    let named = |t: &str| t.replace("{name}", name);
+    if json {
+        let v = serde_json::json!({ "counters": s.counters, "unlocked": s.unlocked, "level": shelf.rank.level, "xp": shelf.rank.xp, "title": named(&shelf.rank.title) });
+        println!("{v}");
+        return ExitCode::SUCCESS;
+    }
+    let r = &shelf.rank;
+    let mut lines = vec![format!("Stufe {} – {} ({} von {} XP bis zur nächsten).", r.level, named(&r.title), wolfgang_core::stats::thousands(r.xp - r.start), wolfgang_core::stats::thousands(r.next - r.start))];
+    lines.push(shelf.numbers.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join(" · "));
+    lines.push(format!("Trophäen: {} von {}{}.", shelf.unlocked, shelf.total, shelf.since.as_ref().map(|s| format!(", {s}")).unwrap_or_default()));
+    let mut recent: Vec<_> = shelf.boards.iter().flat_map(|b| b.trophies.iter()).chain(shelf.secrets.iter()).filter(|a| a.unlocked.is_some()).collect();
+    recent.sort_by_key(|a| s.unlocked.get(&a.id).copied());
+    for a in recent.iter().rev().take(5) {
+        lines.push(format!("🏆 {} – {} ({})", a.title, named(&a.text), a.unlocked.as_deref().unwrap_or("")));
+    }
+    if shelf.unlocked == 0 {
+        lines.push("Noch leer, das Regal. Gib mir was zu tun!".into());
+    }
+    ui.say(&lines, None);
+    ExitCode::SUCCESS
+}

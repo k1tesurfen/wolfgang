@@ -463,6 +463,7 @@ Picking it writes the transcript only: the video/audio isn't converted and the p
 13. 🚧 **Three characters: Wolfgang, Ully and Burgunde** (**work in progress**: three apps from one source, decided 2026-11-11; waiting for the art; see section 10).
 14. **„Guck mal, die Seite“: URL check** (step 1 released in 2.3.6, step 2 planned): paste a URL, Wolfgang finds out whether DNS, the server or WordPress is the problem and prints a report. See section 10.
 15. ✅ **„Normaler Modus“** (released in 2.3.7, 2026-11-16): every app can also be a plain, dark conversion tool without the game. Includes milestone 12's „Meine Standards“ accordion and „Bürogröße“. See section 11.
+16. 🚧 **oton inside Wolfgang** (built 2026-11-27, not released yet): the menu-bar recorder oton (formerly its own app and repo) ships with Wolfgang. See section 12.
 
 Between 11 and 12 (2026-11-11, released in 2.3.6): **tables** (Excel/XLS/ODS → CSV per sheet, CSV → Excel without Excel's guessing), **PDFs smaller for downloads** (a question for PDFs: pictures out or smaller; oversized pictures → 2000 px JPEG, editor leftovers out, result read back), **speech evenly loud** (loudnorm −16 LUFS). Tested on real PDFs: a print magazine 30.5 → 21.8 MB, a scanned manual 20 → 8.8 MB, web PDFs left as they were.
 
@@ -590,3 +591,54 @@ Then the same pipeline as milestone 5: `wolfgang-art import` → hand-editable s
 - `wolfgang-app/src/desk.rs`: the normal-mode session without the conversation: `DeskView` (piles, known/new, unknown, keyword folders, defaults, last run, presets), name preview and estimate (now shared functions in `wolfgang_dialogue::context`, used by the conversation too), plan from the cards' `RunSettings` (piles not on the desk are dropped), and a plain `ResultView`. Commands `desk_drop` (with `add`), `desk_preview`, `desk_estimate`, `desk_start` (`progress`, `desk-finished`), `save_preset`, `app_prefs`, `set_normal_mode`, `office_size`, `set_office_size`.
 - UI: `ui/normal.js` + `ui/normal.css`; `app.js` hands over before loading any pixel art. Browser preview: `index.html?normal`, `&demo`, `&demo=photos`, `&pick=images:web,videos:mp4`, `&run`, `&panel=settings`, `&check`.
 
+---
+
+## 12. oton inside Wolfgang (milestone 16)
+
+> Built 2026-11-27, not released yet. The detailed decisions about recording live in `oton/CONCEPT.md`.
+
+**Why:** oton (menu-bar recorder → transcript → Gemini prompt) needed Wolfgang for the transcript anyway; two tools to install and update made no sense (user, 2026-11-27).
+
+**Decided (user, 2026-11-27)**
+- **The workflow stays exactly as it was:** click starts, click stops, the transcript is written right away, the notification's „Für Gemini kopieren“ puts prompt + transcript on the clipboard. Recording is never started from Wolfgang's window; the menu bar is the place.
+- **Name stays oton, command stays `ot`, folder stays `~/oton`** (recordings are rarely looked at; the transcripts matter).
+- **Icon:** an open tape reel, still when idle, turning while recording (dimmed while transcribing, outline while waiting for a mic).
+- **Own lifecycle, shared install and update:** oton is its own process (a recording carries on when Wolfgang is closed, starts at login), but comes with Wolfgang and updates with it. Its own GitHub self-update is gone.
+- **Code moved into this repo** (`oton/`, Swift, no history kept). UI, notifications and `ot` are German now; the transcript header (`oton transcript`, `Date:`, `Mic:`, `Gaps:`) stays as it was, because colleagues' `prompt.md` refers to it.
+- **Signing:** only oton is signed with the stable self-signed identity „oton Local“ (Wolfgang stays ad-hoc). Same bundle id `local.oton` and certificate as the standalone app, so the microphone permission, notifications and settings carry over.
+
+**Found while building: oton can't run from inside Wolfgang.app.** macOS charges an app nested in another app's bundle to the outer app when it asks for the microphone; Wolfgang is ad-hoc signed without a microphone permission, so the nested oton was denied (tested: the identical oton.app records fine on its own). Chosen by the user: **a hidden copy.** Wolfgang carries oton at `Contents/Library/LoginItems/oton.app` and installs it to `~/Library/Application Support/oton/oton.app` when it's switched on, and refreshes that copy on every start (so right after each update; `ditto`, swapped in at once). Wolfgang writes its own path to `…/oton/host`, so oton finds the `wolfgang` that writes its transcripts (fallback: the first of Wolfgang/Ully/Burgunde in /Applications).
+
+**How it fits together**
+- **Settings:** „Aufnahme in der Menüleiste: An/Aus“ (game and normal mode, only in apps that carry oton). An = install, start, back into the login items; Aus = oton quits and leaves the login items (refused while recording or transcribing). Wolfgang talks to oton over its socket (`oton.rs`).
+- **Updates:** Wolfgang refuses to install an update while oton records or transcribes. oton watches its executable; when Wolfgang replaced the copy, it restarts as the new version once idle. Wolfgang gone for three minutes: oton leaves the login items and quits.
+- **From the standalone oton:** an installed Wolfgang that finds `/Applications/oton.app` installs and starts oton; it waits until the old app is idle (never cuts off a recording), quits it, moves `/Applications/oton.app` to the Bin and re-links `ot` if it can (else a ⚠︎ item in the menu: re-linking needs the admin password). The Alfred workflow must be installed once more from the menu (it calls the new path).
+- **One Whisper per Mac:** the add-on now takes a lock file (`models/.whisper.lock`) while it runs, so the app, the command line and oton never load the 1.2 GB model twice at once.
+- **Build:** `scripts/build-oton.sh` (called by `build-app.sh`) builds and signs `target/oton/oton.app`; Tauri copies it in through `bundle.macOS.files` and signs only the outer app (no `--deep`), so oton's signature survives — `build-app.sh` checks that. Without „oton Local“ the build stops; `OTON_ADHOC=1` (the GitHub fallback release) signs ad-hoc and means one more microphone prompt after that update. `scripts/test-oton.sh` in CI and before every release.
+- **macOS 14 minimum for everything** (user, 2026-11-27): Wolfgang went from 13 to 14 so it matches oton (`tauri.conf.json`, `.cargo/config.toml`). All the office Macs run newer anyway. The bundled ffmpeg stays built for 13 (runs on 14; rebuilding it would take ~10 minutes for nothing).
+
+**Open**
+- **Gatekeeper on a fresh install:** a colleague who installs Wolfgang from the dmg may get a second „Dennoch öffnen“ for oton the first time it's switched on (the copy keeps the download's quarantine flag). Not tried yet on a clean Mac.
+- The old `k1tesurfen/oton` repo: archive it after the first release with oton inside.
+
+
+## 13. The trophy shelf (milestone 17)
+
+> Built 2026-11-27, not released yet. Wolfgang is a tool, but a game at heart: statistics, a rank and Steam-like achievements. Never competitive: no leaderboard, nothing leaves the Mac.
+
+**Decided (user, 2026-11-27)**
+- **The bookcase on the right is the trophy shelf.** It looks exactly as before; clicking it (or `t`) opens the shelf as a panel. Hotspot `shelf` in `wolfgang-art/src/build.rs`.
+- **Everything counts:** app, command line and oton (which runs through the command line). One `stats.json` next to `settings.json`, shared by Wolfgang, Ully and Burgunde, written under a lock (`stats.lock`).
+- **No backfill:** counting starts with the update.
+- **Hidden achievements too:** shown as „???“ until reached (Wilma, coffee, odd hours, Heiligabend …).
+- **Announcing:** a toast with a chiptune ding, and a line from Wolfgang in the bubble once he's free.
+- **Normal mode counts but never celebrates.** Achievements, toasts and the shelf exist only in game mode. Whatever was reached elsewhere (normal mode, command line, oton) is announced when the office opens; more than one becomes a single summary toast („Während du weg warst: 37 neue Trophäen“) without a trophy icon.
+
+**Decided while building**
+- **Both tasks and files count:** „Runden“ (one per run with at least one finished file) and „Dateien“, plus per kind: images (web / high quality), fonts, videos (GIFs, posters), audio, transcripts and their length („gesprochen“), PDF pictures, smaller PDFs, tables, bytes saved, URL checks, days in the office.
+- **Ladders run long for power users:** runs 1 → 10.000 (including 1, 10, 50, 100, 200, 300, 400), files up to a million, images up to 500.000, transcripts up to 1.000, talk time up to 500 hours. 152 achievements in all (125 on ladders, 27 secret).
+- **Trophy colours:** bronze, silver and gold along a ladder, light blue for the top of a ladder, purple for secrets; drawn as an 11×12 pixel goblet in code (`trophies.js`), dim silhouettes for what's still missing.
+- **Rank:** XP = 10/run + 1/file + 20/transcript + 1/minute spoken + 5/check + 2/day + 50/achievement. Levels need 100, 150, 200 … XP (level 10 ≈ 2.700, level 50 ≈ 64.000). Titles from „Frischling“ via „Azubi“, „Profi“, „Bürolegende“ up to „Mehr {name} als {name}“ (level 100). A new rank gets its own toast.
+- **Failed and cancelled runs** only count towards their own (secret) achievements, never towards runs or files.
+- `wolfgang stats` (and `--json`) shows the shelf in the terminal; announcing stays the office's job.
+- **So people find it (user, 2026-11-27):** when the office opens, a snake of hover sparkles winds through everything clickable once: Wilma → coffee → clipboard → Wolfgang → desk → computer → bookcase, three blinks each, four for the bookcase, the next one every 700 ms (≈ 6 s). Not in normal mode, not with „Bewegung reduzieren“. Picked from ten variants in `research/sparkle-wave.html` (H).

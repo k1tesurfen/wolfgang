@@ -21,6 +21,7 @@ pub mod run;
 pub mod runlog;
 pub mod scan;
 pub mod settings;
+pub mod stats;
 pub mod store;
 pub mod table;
 pub mod transcribe;

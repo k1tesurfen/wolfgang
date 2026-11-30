@@ -4,6 +4,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod desk;
+mod news;
+mod oton;
 mod session;
 
 use desk::{DeskView, ResultView};
@@ -19,7 +21,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use wolfgang_core::run::Event;
 use wolfgang_core::store::Defaults;
-use wolfgang_core::{transcribe, UserStore};
+use wolfgang_core::{stats, transcribe, UserStore};
 
 struct AppState {
     office: Mutex<Office>,
@@ -49,12 +51,58 @@ async fn drop_files(state: State<'_, AppState>, paths: Vec<String>) -> Res<View>
 
 #[tauri::command]
 fn choose(state: State<AppState>, index: usize) -> Res<View> {
-    lock(&state).choose(index)
+    counting_presets(&mut lock(&state), |o| o.choose(index))
 }
 
 #[tauri::command]
 fn type_answer(state: State<AppState>, text: String) -> Res<View> {
-    lock(&state).type_answer(&text)
+    counting_presets(&mut lock(&state), |o| o.type_answer(&text))
+}
+
+/// An answer that saved a preset („Als Vorlage merken“) counts for the trophy shelf.
+fn counting_presets<T>(office: &mut Office, answer: impl FnOnce(&mut Office) -> T) -> T {
+    let before = office.store.presets.len();
+    let result = answer(office);
+    if office.store.presets.len() > before {
+        count(stats::Event::Preset);
+    }
+    result
+}
+
+// ── The trophy shelf (the bookcase) ──────────────────────────────────────────
+
+fn count(event: stats::Event) {
+    stats::record(&stats::default_path(), event, &wolfgang_core::character::current().key);
+}
+
+/// Everything on the shelf: rank, numbers, trophies.
+#[tauri::command]
+fn stats_shelf() -> stats::Shelf {
+    stats::load_shelf(&stats::default_path())
+}
+
+/// What's new since the user last acknowledged it in `mode` („office“ / „normal“).
+#[tauri::command]
+fn news_pending(mode: String) -> news::News {
+    news::pending(&news::default_path(), &mode)
+}
+
+/// „Alles klar“, „Zeig mal“ or ×: the news doesn't come back in `mode`.
+#[tauri::command]
+fn news_seen(mode: String) -> Res<()> {
+    news::seen(&news::default_path(), &mode).map_err(|e| e.to_string())
+}
+
+/// Reached since the office last asked (asked in game mode only, so normal mode collects quietly).
+#[tauri::command]
+fn stats_news() -> Res<stats::News> {
+    stats::take_news(&stats::default_path()).map_err(|e| e.to_string())
+}
+
+/// Something in the office worth counting: Wilma, the coffee, the shelf, „Über Wolfgang“.
+#[tauri::command]
+fn stats_event(event: stats::Event) {
+    count(event);
 }
 
 #[tauri::command]
@@ -125,6 +173,10 @@ fn run_in_background(app: AppHandle, state: &AppState, plan: Plan, done: impl Fn
             },
             &cancel,
         );
+        // Counted in both modes; the office only shows trophies in game mode.
+        if let Ok(r) = &report {
+            stats::record_run(&stats::default_path(), r, &wolfgang_core::character::current().key);
+        }
         let state = app.state::<AppState>();
         let mut office = state.office.lock().unwrap_or_else(|e| e.into_inner());
         done(&app, &mut office, report);
@@ -180,7 +232,9 @@ fn desk_start(app: AppHandle, state: State<AppState>, settings: RunSettings, aga
 
 #[tauri::command]
 fn save_preset(state: State<AppState>, name: String, settings: RunSettings) -> Res<Vec<Preset>> {
-    lock(&state).save_preset(&name, settings)
+    let presets = lock(&state).save_preset(&name, settings)?;
+    count(stats::Event::Preset);
+    Ok(presets)
 }
 
 #[tauri::command]
@@ -331,6 +385,7 @@ async fn check_url(state: State<'_, AppState>, url: String) -> Res<CheckView> {
     let script = lock(&state).script();
     eprintln!("wolfgang-app: checking a URL");
     let c = tauri::async_runtime::spawn_blocking(move || wolfgang_check::check(&url, &|_| {})).await.map_err(|e| e.to_string())??;
+    count(stats::Event::Check);
     let finding = c.headline().map(|f| f.text.clone()).unwrap_or_default();
     let mood = match c.verdict {
         wolfgang_check::Verdict::Fine => wolfgang_dialogue::Mood::Happy,
@@ -441,6 +496,8 @@ struct Download {
 /// events), swaps the app and starts the new one.
 #[tauri::command]
 async fn install_update(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
+    // oton lives inside this app: an update must not cut off its recording.
+    oton::ready_for_update()?;
     let update = state.update.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or("Da ist gerade keine neue Version.")?;
     let mut done = 0;
     update
@@ -455,6 +512,23 @@ async fn install_update(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
         .map_err(|e| format!("Das Auffrischen hat nicht geklappt: {e}"))?;
     eprintln!("wolfgang-app: updated to {}, restarting", update.version);
     app.restart()
+}
+
+/// oton, the reel in the menu bar: on or off, for the settings panel.
+#[tauri::command]
+async fn oton_status() -> oton::OtonView {
+    tauri::async_runtime::spawn_blocking(oton::view).await.unwrap_or_default()
+}
+
+/// Switches oton on (in the menu bar and at login) or off.
+#[tauri::command]
+async fn set_oton(on: bool) -> Res<oton::OtonView> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if on { oton::start() } else { oton::stop() }?;
+        Ok(oton::view())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The add-on for „Nur aufschreiben“, for the settings panel.
@@ -614,6 +688,7 @@ fn frontend_ready(app: AppHandle, errors: Vec<String>, scale: f64) {
 
 fn main() {
     let store_path = UserStore::default_path();
+    news::init(&news::default_path()); // before anything new is written next to the settings
     let store = UserStore::load(&store_path).map(|l| l.store).unwrap_or_default();
     let script = wolfgang_dialogue::load().unwrap_or_else(|_| wolfgang_dialogue::builtin());
     let state = AppState {
@@ -668,7 +743,14 @@ fn main() {
             app_prefs,
             set_normal_mode,
             office_size,
-            set_office_size
+            set_office_size,
+            oton_status,
+            set_oton,
+            stats_shelf,
+            stats_news,
+            stats_event,
+            news_pending,
+            news_seen
         ])
         .setup(|app| {
             // Game mode: exactly the office, at the largest whole scale that fits this screen.
@@ -679,6 +761,9 @@ fn main() {
                 shape_window(&window, &prefs, scale);
                 let _ = window.center();
                 let _ = window.show();
+            }
+            if std::env::var_os("WOLFGANG_SELFTEST").is_none() {
+                std::thread::spawn(oton::on_start);
             }
             Ok(())
         })

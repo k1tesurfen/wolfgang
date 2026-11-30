@@ -36,3 +36,6 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+      # oton, the menu-bar recorder inside the app (Swift)
+      - name: Test oton
+        run: scripts/test-oton.sh

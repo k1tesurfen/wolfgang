@@ -137,6 +137,12 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Deine Statistik: Stufe, Zahlen und Trophäen (das Regal in der App)
+    Stats {
+        /// Maschinenlesbare Ausgabe
+        #[arg(long)]
+        json: bool,
+    },
     /// Umbenennungen des alten Wolfgang (1.x) an Originaldateien rückgängig machen
     LegacyReset {
         /// Ordner, in dem der alte Wolfgang lief

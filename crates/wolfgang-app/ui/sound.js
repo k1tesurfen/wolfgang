@@ -70,6 +70,17 @@ const Sound = (() => {
     sad() { [392, 349, 311].forEach((f, i) => tone(f, 0.18, { type: 'triangle', vol: 0.05, when: i * 0.14 })); },
     /** A dot-matrix printer: a rattle of short clicks, line after line. */
     print() { for (let i = 0; i < 22; i++) noise(0.025, { vol: 0.045, cutoff: 2600, when: i * 0.045 + (i % 6 === 5 ? 0.08 : 0) }); },
+    /** A trophy: a quick climb and a bright ding. */
+    trophy() {
+      [659, 784, 988].forEach((f, i) => tone(f, 0.08, { vol: 0.03, when: i * 0.07 }));
+      tone(1319, 0.45, { type: 'triangle', vol: 0.05, when: 0.21 });
+      tone(1976, 0.3, { type: 'sine', vol: 0.02, when: 0.26 });
+    },
+    /** A new rank: a little fanfare. */
+    levelUp() {
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.1, { vol: 0.035, when: i * 0.08 }));
+      [784, 1047, 1319].forEach(f => tone(f, 0.6, { type: 'triangle', vol: 0.03, when: 0.36 }));
+    },
     sip() { noise(0.25, { vol: 0.03, cutoff: 500 }); tone(180, 0.2, { type: 'sine', vol: 0.03, slide: 40, when: 0.05 }); },
   };
 })();

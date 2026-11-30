@@ -7,7 +7,8 @@
 #   scripts/release.sh --publish   # publishes right away (installed Wolfgangs see it)
 #
 # Before: on main, bump the version in Cargo.toml (workspace) and
-# crates/wolfgang-app/tauri.conf.json, commit. Needs: everything for scripts/build-app.sh, the update key (~/.tauri/wolfgang.key),
+# crates/wolfgang-app/tauri.conf.json, commit. Needs: everything for scripts/build-app.sh (including the
+# "oton Local" signing identity for oton), the update key (~/.tauri/wolfgang.key),
 # and the GitHub CLI logged in (gh auth login).
 
 set -euo pipefail
@@ -34,6 +35,7 @@ gh auth status >/dev/null 2>&1 || fail "GitHub CLI ist nicht angemeldet (gh auth
 
 step "Tests"
 cargo test --workspace --quiet
+scripts/test-oton.sh
 
 DMG_DIR=target/release/bundle/dmg
 MACOS=target/release/bundle/macos

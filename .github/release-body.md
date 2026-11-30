@@ -1,4 +1,4 @@
-**Wolfgang {{VERSION}}** für Macs mit Apple-Chip (macOS 13 oder neuer).
+**Wolfgang {{VERSION}}** für Macs mit Apple-Chip (macOS 14 oder neuer).
 
 1. `Wolfgang.dmg` laden, öffnen und Wolfgang in den Programme-Ordner ziehen.
 2. Beim ersten Start: Wolfgang ist nicht von Apple beglaubigt. Siehe „Der erste Start“ im README.

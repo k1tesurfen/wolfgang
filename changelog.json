@@ -1,0 +1,19 @@
+{
+  "_": "What's new, shown once after an update (in-app, not on GitHub). One entry per feature users should know about; quiet patches get none. version: the release that brings it. mode: office | normal | both. office: what {name} says, first person. normal: neutral, one line. show (optional): office trophies | settings | presets; normal settings. Newest at the top.",
+  "entries": [
+    {
+      "version": "2.3.8",
+      "mode": "both",
+      "office": "Neu: Ich kann jetzt Besprechungen aufnehmen – mit oton, oben in der Menüleiste. Einschalten in den Einstellungen.",
+      "normal": "Neu: Besprechungen aufnehmen mit oton in der Menüleiste. Einschalten in den Einstellungen.",
+      "show": "settings"
+    },
+    {
+      "version": "2.3.8",
+      "mode": "both",
+      "office": "Neu bei mir: Trophäen! Für vieles, was du hier machst, stell ich dir was ins Regal rechts.",
+      "normal": "Neu im Spiel-Modus: Trophäen für deine Arbeit.",
+      "show": "trophies"
+    }
+  ]
+}

@@ -7,6 +7,8 @@
 # Needs: Rust, Tauri CLI (cargo install tauri-cli --version "^2" --locked) and the
 # build tools for the codecs: brew install cmake nasm pkg-config autoconf automake libtool
 # Result: target/release/bundle/macos/<Name>.app and target/release/bundle/dmg/<Name>*.dmg
+# The app carries oton, the menu-bar recorder (scripts/build-oton.sh, needs Swift and the
+# "oton Local" signing identity).
 #
 # One source, three apps: the character decides the app's name, bundle identifier and
 # update feed (characters.json), and WOLFGANG_CHARACTER tells the code who it is
@@ -43,6 +45,9 @@ scripts/build-ffmpeg.sh
 
 step "Kommandozeile bauen (kommt mit in die App)"
 cargo build --release -p wolfgang-cli
+
+step "oton bauen (Aufnahme in der Menüleiste, kommt mit in die App)"
+scripts/build-oton.sh
 
 KEY="$HOME/.tauri/wolfgang.key"
 if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" && -f "$KEY" ]]; then
@@ -86,6 +91,18 @@ for tool in ffmpeg ffprobe; do
 done
 "$APP/Contents/MacOS/ffmpeg" -hide_banner -L | grep -q "Lesser General Public" && echo "ffmpeg (LGPL) ok"
 codesign --verify --deep --strict "$APP" && echo "Signatur (ad-hoc) ok"
+# oton keeps its own, stable signature inside the ad-hoc signed app (the microphone permission hangs on it).
+OTON="$APP/Contents/Library/LoginItems/oton.app"
+[[ -x "$OTON/Contents/MacOS/oton" && -x "$OTON/Contents/MacOS/ot" ]] || { echo "oton fehlt in der App"; exit 1; }
+codesign --verify --strict "$OTON" || { echo "oton ist nicht richtig signiert"; exit 1; }
+OTON_REQ=$(codesign -d -r- "$OTON" 2>&1)
+[[ "$OTON_REQ" == *'identifier "local.oton"'* ]] || { echo "oton hat die falsche Kennung"; exit 1; }
+if [[ "${OTON_ADHOC:-}" != 1 ]]; then
+  [[ "$OTON_REQ" == *"certificate leaf"* ]] || { echo "oton ist nicht mit „oton Local“ signiert"; exit 1; }
+fi
+[[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$OTON/Contents/Info.plist")" == \
+   "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")" ]] || { echo "oton hat eine andere Version als die App"; exit 1; }
+echo "oton ok (eigene Signatur, gleiche Version)"
 /usr/libexec/PlistBuddy -c "Print :CFBundleDocumentTypes:0:LSHandlerRank" "$APP/Contents/Info.plist" | grep -q Alternate && echo "Dock-Ablage ok"
 /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist" | grep -qx "$IDENTIFIER" && echo "Kennung $IDENTIFIER ok"
 

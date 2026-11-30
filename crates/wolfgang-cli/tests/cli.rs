@@ -224,3 +224,24 @@ fn check_refuses_what_isnt_a_web_address() {
         assert!(text(&o).contains(bad.trim_start_matches("ftp://")), "{}", text(&o));
     }
 }
+
+#[test]
+fn runs_from_the_command_line_count_for_the_trophy_shelf() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("Shelf");
+    jpg(&root.join("a.jpg"), 40);
+    jpg(&root.join("b.jpg"), 50);
+    let home = t.path().join("home");
+    let o = wolfgang(&home, &["stats"]);
+    assert!(o.status.success() && text(&o).contains("Noch leer"), "{}", text(&o));
+
+    let o = wolfgang(&home, &["--json", root.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", text(&o));
+    let o = wolfgang(&home, &["stats", "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!((v["counters"]["runs"].as_u64(), v["counters"]["images"].as_u64(), v["counters"]["files"].as_u64()), (Some(1), Some(2), Some(2)), "{v}");
+    assert!(v["unlocked"]["runs-1"].is_string() && v["unlocked"]["images-1"].is_string(), "the command line unlocks too: {v}");
+
+    let o = wolfgang(&home, &["stats"]);
+    assert!(text(&o).contains("Der erste Stapel"), "{}", text(&o));
+}

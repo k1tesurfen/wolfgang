@@ -44,6 +44,7 @@ pub fn run(ui: &Ui, input: &str, json: bool) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    wolfgang_core::stats::record(&wolfgang_core::stats::default_path(), wolfgang_core::stats::Event::Check, &wolfgang_core::character::current().key);
     let finding = c.headline().map(|f| f.text.clone()).unwrap_or_default();
     let says = script.check.say(c.verdict.key(), &c.host, &finding);
     let name = wolfgang_core::character::current().name.clone();

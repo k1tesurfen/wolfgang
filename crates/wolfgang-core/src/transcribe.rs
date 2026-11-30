@@ -193,9 +193,16 @@ pub fn estimate(durations: &[f64]) -> Duration {
 /// Whisper takes the GPU and about 1.2 GB of memory: one recording at a time.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
-/// Writes down what's said in `src` (any video or audio file ffmpeg reads), as the
-/// text of the `.txt` file.
-pub fn transcribe(src: &Path, s: &TranscriptSettings, progress: &(dyn Fn(f64) + Sync), cancel: &AtomicBool) -> Result<String> {
+/// What [`transcribe`] wrote down.
+pub struct Transcript {
+    /// The text of the `.txt` file.
+    pub text: String,
+    /// How long the recording is (for the statistics).
+    pub seconds: f64,
+}
+
+/// Writes down what's said in `src` (any video or audio file ffmpeg reads).
+pub fn transcribe(src: &Path, s: &TranscriptSettings, progress: &(dyn Fn(f64) + Sync), cancel: &AtomicBool) -> Result<Transcript> {
     let dir = models_dir();
     if !installed_in(&dir) {
         return Err(Error::Media(MISSING.into()));
@@ -205,8 +212,11 @@ pub fn transcribe(src: &Path, s: &TranscriptSettings, progress: &(dyn Fn(f64) + 
     media::speech_wav(src, &info, &wav.0, &|f| progress(f * DECODE_SHARE), cancel)?;
     let audio = read_wav(&wav.0)?;
     drop(wav);
+    let seconds = audio.len() as f64 / SAMPLE_RATE as f64;
 
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    // … and across processes: the app, the command line and oton (which calls it) share the GPU.
+    let _machine_turn = MachineTurn::wait(&dir, cancel)?;
     if cancel.load(Ordering::Relaxed) {
         return Err(Error::Cancelled);
     }
@@ -216,7 +226,41 @@ pub fn transcribe(src: &Path, s: &TranscriptSettings, progress: &(dyn Fn(f64) + 
         return Err(Error::Media("Da hab ich niemanden reden hören.".into()));
     }
     let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(render(&name, &paragraphs, s.timestamps))
+    Ok(Transcript { text: render(&name, &paragraphs, s.timestamps), seconds })
+}
+
+/// An exclusive lock on `models/.whisper.lock`, held while Whisper runs; released on drop (or when the
+/// process dies). Waits for another process's turn, but stays cancellable.
+struct MachineTurn(Option<std::fs::File>);
+
+impl MachineTurn {
+    fn wait(dir: &Path, cancel: &AtomicBool) -> Result<Self> {
+        use std::os::fd::AsRawFd;
+        // Without a lock file (read-only folder …) it still works, just without waiting.
+        let Ok(file) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".whisper.lock")) else {
+            return Ok(Self(None));
+        };
+        loop {
+            // SAFETY: flock on a file descriptor this function owns.
+            if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+                return Ok(Self(Some(file)));
+            }
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Error::Cancelled);
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+}
+
+impl Drop for MachineTurn {
+    fn drop(&mut self) {
+        use std::os::fd::AsRawFd;
+        if let Some(f) = &self.0 {
+            // SAFETY: as above; closing the file would release it too.
+            unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_UN) };
+        }
+    }
 }
 
 /// 16-bit PCM WAV (as written by [`media::speech_wav`]) → samples −1…1.
@@ -434,6 +478,18 @@ mod tests {
 
     fn seg(start: f64, end: f64, text: &str) -> Segment {
         Segment { start, end, text: text.into() }
+    }
+
+    #[test]
+    fn one_whisper_per_machine() {
+        let dir = tempfile::tempdir().unwrap();
+        let go = AtomicBool::new(false);
+        let first = MachineTurn::wait(dir.path(), &go).unwrap();
+        // Another holder (a separate open file, like another process) waits; cancelling ends the wait.
+        let stop = AtomicBool::new(true);
+        assert!(matches!(MachineTurn::wait(dir.path(), &stop), Err(Error::Cancelled)));
+        drop(first);
+        assert!(MachineTurn::wait(dir.path(), &stop).is_ok());
     }
 
     #[test]

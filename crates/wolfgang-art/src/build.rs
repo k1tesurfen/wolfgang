@@ -885,7 +885,7 @@ pub fn manifest(paths: &Paths, characters: BTreeMap<String, CharacterArt>, ui: S
     .map(|(m, p)| (m.to_string(), p.into_iter().map(String::from).collect()))
     .collect();
     let hotspots = [
-        // Everything interactive sits on or at the desk.
+        // Everything interactive sits on or at the desk, except the bookcase.
         // The whole desk: click → Finder dialog, and it's where drops light up. The first
         // rect is the back edge of the green desk mat (a trapezoid), where the sparkle shows
         // while hovering the desk.
@@ -894,6 +894,8 @@ pub fn manifest(paths: &Paths, characters: BTreeMap<String, CharacterArt>, ui: S
         ("computer", Hotspot { action: "settings", label: "Computer: Einstellungen", rects: vec![r(207, 76, 38, 43)] }),
         ("clipboard", Hotspot { action: "presets", label: "Klemmbrett: Vorlagen", rects: vec![r(110, 106, 23, 15)] }),
         ("mug", Hotspot { action: "sip", label: "{name}s Kaffee", rects: vec![r(100, 110, 9, 11)] }),
+        // The big bookcase on the right is the trophy shelf (it looks the same as ever).
+        ("shelf", Hotspot { action: "trophies", label: "Regal: Trophäen", rects: vec![r(255, 37, 43, 103)] }),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))

@@ -97,6 +97,10 @@ pub fn convert(plan: &Plan, out: Output) -> wolfgang_core::Result<Report> {
         Output::Plain { ui } => with_progress(plan, ui, &[]),
     };
     CONVERTING.store(false, Ordering::SeqCst);
+    // The trophy shelf counts the command line too (and oton, which runs through it).
+    if let Ok(r) = &result {
+        wolfgang_core::stats::record_run(&wolfgang_core::stats::default_path(), r, &wolfgang_core::character::current().key);
+    }
     result
 }
 

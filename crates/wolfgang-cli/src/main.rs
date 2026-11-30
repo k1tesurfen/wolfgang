@@ -43,6 +43,7 @@ fn main() -> ExitCode {
         Some(Command::Settings { action }) => manage::settings(&ui, &mut store, &store_path, action),
         Some(Command::Transcription { action }) => manage::transcription(&ui, action),
         Some(Command::Check { url, json }) => check::run(&ui, &url, json),
+        Some(Command::Stats { json }) => manage::stats(&ui, json),
         Some(Command::LegacyReset { path, yes }) => legacy_reset(&ui, &path, yes),
         None if cli.run.reset => {
             let dir = cli.run.paths.first().cloned().unwrap_or_else(|| ".".into());

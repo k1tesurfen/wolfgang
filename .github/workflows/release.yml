@@ -46,6 +46,9 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # The "oton Local" identity lives only on the release Mac: here oton is signed ad-hoc,
+          # so colleagues are asked for the microphone once more after this update.
+          OTON_ADHOC: "1"
         run: |
           scripts/build-app.sh
           test -f target/release/bundle/macos/latest.json || { echo "Update-Dateien fehlen – Secrets gesetzt?"; exit 1; }

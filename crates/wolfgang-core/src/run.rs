@@ -36,6 +36,8 @@ pub struct FileResult {
     pub transcript: bool,
     /// Excel ↔ CSV: a different format, not a smaller one; not „saved“ either.
     pub table: bool,
+    /// What kind of work it was (for the statistics on the trophy shelf).
+    pub work: Work,
     /// `Err` holds a user-facing message.
     pub outcome: std::result::Result<Done, String>,
 }
@@ -47,6 +49,92 @@ pub struct Done {
     pub note: Option<Note>,
     /// Written files, relative to the output root.
     pub outputs: Vec<PathBuf>,
+    /// Seconds of recording written down (transcripts only, otherwise 0).
+    pub spoken_secs: u64,
+}
+
+/// What a job did, for the statistics: one per file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Work {
+    Image { web: bool },
+    Font,
+    Video { gif: bool, poster: bool },
+    Audio,
+    Transcript,
+    Pdf,
+    PdfSmaller,
+    Table,
+}
+
+impl Work {
+    fn of(job: &Job) -> Self {
+        match &job.task {
+            Task::Image(t) => Self::Image { web: t.max_side.is_some() },
+            Task::Font => Self::Font,
+            Task::Video(t) => Self::Video {
+                gif: job.source.extension().is_some_and(|e| e.eq_ignore_ascii_case("gif")),
+                poster: t.poster.is_some(),
+            },
+            Task::Audio(_) => Self::Audio,
+            Task::Transcript(_) => Self::Transcript,
+            Task::Pdf => Self::Pdf,
+            Task::PdfSmaller => Self::PdfSmaller,
+            Task::Table(_) => Self::Table,
+        }
+    }
+}
+
+/// Finished files by kind (for the statistics; failed files aren't in it).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tally {
+    pub images: usize,
+    /// … of them „Fürs Web vorbereiten“ (the rest: „Hochwertig behalten“).
+    pub web_images: usize,
+    pub fonts: usize,
+    pub videos: usize,
+    /// Animated GIFs turned into videos (also counted in `videos`).
+    pub gifs: usize,
+    pub posters: usize,
+    pub audio: usize,
+    pub transcripts: usize,
+    pub spoken_secs: u64,
+    /// The longest single recording written down, in seconds.
+    pub longest_talk_secs: u64,
+    /// PDFs the pictures were taken out of.
+    pub pdfs: usize,
+    pub pdfs_smaller: usize,
+    pub tables: usize,
+}
+
+impl Tally {
+    fn add(&mut self, work: Work, done: &Done) {
+        match work {
+            Work::Image { web } => {
+                self.images += 1;
+                self.web_images += web as usize;
+            }
+            Work::Font => self.fonts += 1,
+            Work::Video { gif, poster } => {
+                self.videos += 1;
+                self.gifs += gif as usize;
+                self.posters += (poster && done.outputs.len() > 1) as usize;
+            }
+            Work::Audio => self.audio += 1,
+            Work::Transcript => {
+                self.transcripts += 1;
+                self.spoken_secs += done.spoken_secs;
+                self.longest_talk_secs = self.longest_talk_secs.max(done.spoken_secs);
+            }
+            Work::Pdf => self.pdfs += 1,
+            Work::PdfSmaller => self.pdfs_smaller += 1,
+            Work::Table => self.tables += 1,
+        }
+    }
+
+    /// How many different kinds of things were in the pile (photos, fonts, videos …).
+    pub fn kinds(&self) -> usize {
+        [self.images, self.fonts, self.videos, self.audio, self.transcripts, self.pdfs + self.pdfs_smaller, self.tables].iter().filter(|n| **n > 0).count()
+    }
 }
 
 /// Something Wolfgang mentions after the run.
@@ -96,6 +184,8 @@ pub struct Report {
     pub bytes_out: u64,
     pub duration: Duration,
     pub cancelled: bool,
+    /// Finished files by kind.
+    pub tally: Tally,
 }
 
 /// Converts all jobs. Individual failures don't stop the run; they end up in the report.
@@ -150,7 +240,7 @@ pub fn execute(plan: &Plan, on_event: &(dyn Fn(Event) + Sync), cancel: &AtomicBo
             let extracted = matches!(job.task, Task::Pdf);
             let transcript = matches!(job.task, Task::Transcript(_));
             let table = matches!(job.task, Task::Table(_));
-            let result = FileResult { rel: job.rel.clone(), target: job.target.clone(), bytes_in: job.size, extracted, transcript, table, outcome };
+            let result = FileResult { rel: job.rel.clone(), target: job.target.clone(), bytes_in: job.size, extracted, transcript, table, work: Work::of(job), outcome };
             on_event(Event::FileDone(result.clone()));
             results.lock().unwrap().push(result);
         });
@@ -165,6 +255,7 @@ pub fn execute(plan: &Plan, on_event: &(dyn Fn(Event) + Sync), cancel: &AtomicBo
         match r.outcome {
             Ok(done) => {
                 report.converted += 1;
+                report.tally.add(r.work, &done);
                 if r.extracted {
                     report.pdf_pictures += done.outputs.len();
                 } else if r.transcript {
@@ -209,14 +300,18 @@ fn convert_job(job: &Job, output_root: &Path, progress: &(dyn Fn(f64) + Sync), c
             } else {
                 result.grew.then_some(Note::VideoGrew)
             };
-            return Ok(Done { bytes_out, note, outputs: outputs() });
+            return Ok(Done { bytes_out, note, outputs: outputs(), spoken_secs: 0 });
         }
         Task::Audio(settings) => {
             let tmp = temp_path(&target)?;
             media::convert_audio(&job.source, settings, &tmp, progress, cancel)?;
-            return Ok(Done { bytes_out: finish(&tmp, &target)?, note: None, outputs: outputs() });
+            return Ok(Done { bytes_out: finish(&tmp, &target)?, note: None, outputs: outputs(), spoken_secs: 0 });
         }
-        Task::Transcript(settings) => (transcribe::transcribe(&job.source, settings, progress, cancel)?.into_bytes(), None),
+        Task::Transcript(settings) => {
+            let t = transcribe::transcribe(&job.source, settings, progress, cancel)?;
+            write_atomic(&target, t.text.as_bytes())?;
+            return Ok(Done { bytes_out: t.text.len() as u64, note: None, outputs: outputs(), spoken_secs: t.seconds.round() as u64 });
+        }
         Task::Image(task) => (image::convert(&job.source, task)?, None),
         Task::PdfSmaller => {
             let shrunk = pdf::shrink(&job.source, progress, cancel)?;
@@ -230,7 +325,7 @@ fn convert_job(job: &Job, output_root: &Path, progress: &(dyn Fn(f64) + Sync), c
         }
     };
     write_atomic(&target, &bytes)?;
-    Ok(Done { bytes_out: bytes.len() as u64, note, outputs: outputs() })
+    Ok(Done { bytes_out: bytes.len() as u64, note, outputs: outputs(), spoken_secs: 0 })
 }
 
 /// `Broschüre.pdf` → `broschuere/broschuere-seite-03-1.jpg`, … The PDF's name is in every
@@ -240,7 +335,7 @@ fn extract_pdf(job: &Job, output_root: &Path, progress: &(dyn Fn(f64) + Sync), c
     let found = pdf::extract(&job.source, progress, cancel)?;
     let digits = found.pages.to_string().len().max(2);
     let name = crate::workspace::pdf_name(&job.rel);
-    let mut done = Done { bytes_out: 0, note: None, outputs: Vec::new() };
+    let mut done = Done { bytes_out: 0, note: None, outputs: Vec::new(), spoken_secs: 0 };
     for p in &found.pictures {
         let rel = job.target.join(format!("{name}-seite-{:0digits$}-{}.{}", p.page, p.number, p.ext));
         write_atomic(&output_root.join(&rel), &p.data)?;
@@ -259,7 +354,7 @@ fn extract_pdf(job: &Job, output_root: &Path, progress: &(dyn Fn(f64) + Sync), c
 /// (the workbook's name in every file, like the pictures from a PDF).
 fn split_sheets(job: &Job, sheets: &[String], output_root: &Path, cancel: &AtomicBool) -> Result<Done> {
     let name = job.target.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let mut done = Done { bytes_out: 0, note: None, outputs: Vec::new() };
+    let mut done = Done { bytes_out: 0, note: None, outputs: Vec::new(), spoken_secs: 0 };
     let mut taken = std::collections::HashSet::new();
     for (i, sheet) in sheets.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {

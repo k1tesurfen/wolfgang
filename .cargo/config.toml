@@ -1,5 +1,5 @@
 [env]
-# Same as the app's minimum (tauri.conf.json) and scripts/build-ffmpeg.sh, so the CLI,
-# the tests and the C parts inside them (codecs, whisper.cpp) are built for macOS 13 too,
+# Same as the app's minimum (tauri.conf.json; ffmpeg in scripts/build-ffmpeg.sh stays at 13), so the CLI,
+# the tests and the C parts inside them (codecs, whisper.cpp) are built for macOS 14 too,
 # not for whatever macOS the build machine runs.
-MACOSX_DEPLOYMENT_TARGET = "13.0"
+MACOSX_DEPLOYMENT_TARGET = "14.0"

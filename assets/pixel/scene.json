@@ -927,6 +927,18 @@
         }
       ]
     },
+    "shelf": {
+      "action": "trophies",
+      "label": "Regal: Trophäen",
+      "rects": [
+        {
+          "x": 255,
+          "y": 37,
+          "w": 43,
+          "h": 103
+        }
+      ]
+    },
     "wolfgang": {
       "action": "about",
       "label": "{name}: Über {name}",
