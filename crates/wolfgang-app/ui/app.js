@@ -896,7 +896,7 @@ function setupStage() {
       .filter(([, s]) => s.rects.some(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h))
       .sort(([, a], [, b]) => area(a) - area(b))[0];
   stage.addEventListener('mousemove', e => {
-    const overUi = e.target.closest('.bubble, .answer, #panel, #portrait, #help');
+    const overUi = e.target.closest('.bubble, .answer, #panel, #portrait, #help, #printout');
     const p = at(e);
     // Wilma can be patted any time (also while Wolfgang works); she's in front of everything.
     const covered = mode === 'panel' || mode === 'report';
@@ -915,7 +915,8 @@ function setupStage() {
   });
   stage.addEventListener('click', e => {
     if (typing && e.target.closest('#say')) return typing.finish();
-    if (e.target.closest('.bubble, .answer, #panel, #help') || mode === 'panel' || mode === 'report') return;
+    // The printout too: its × closes it first (mode is idle again by now), the click mustn't then reach the shelf behind it.
+    if (e.target.closest('.bubble, .answer, #panel, #help, #printout') || mode === 'panel' || mode === 'report') return;
     if (Wilma.hit(...at(e))) { Trophies.count('wilma'); return Wilma.pet(); }
     if (mode === 'work' || mode === 'check') return;
     const h = hit(at(e));
