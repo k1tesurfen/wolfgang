@@ -2,6 +2,12 @@
   "_": "What's new, shown once after an update (in-app, not on GitHub). One entry per feature users should know about; quiet patches get none. version: the release that brings it. mode: office | normal | both. office: what {name} says, first person. normal: neutral, one line. show (optional): office trophies | settings | presets; normal settings. Newest at the top.",
   "entries": [
     {
+      "version": "2.3.10",
+      "mode": "both",
+      "office": "Neu beim Seiten-Check: Ich merke jetzt, wenn statt der Website nur die Standardseite vom Server oder ein Platzhalter vom Hoster antwortet. Und ich sag dir, womit die Seite gebaut ist und ob Suchmaschinen sie aufnehmen dürfen.",
+      "normal": "Seiten-Check: erkennt Standard- und Platzhalterseiten statt der Website, zeigt das System dahinter und ob Suchmaschinen erlaubt sind."
+    },
+    {
       "version": "2.3.8",
       "mode": "both",
       "office": "Neu: Ich kann jetzt Besprechungen aufnehmen – mit oton, oben in der Menüleiste. Einschalten in den Einstellungen.",
