@@ -111,19 +111,25 @@ pub fn text(c: &Check, name: &str) -> String {
                 format!("{}  {} ms{server}", a.status.unwrap_or(0), a.ms.unwrap_or(0))
             };
             wrap(&mut o, "    ", &format!("{:<40}{what}", a.ip.to_string()));
+            if let Some(p) = &a.placeholder {
+                wrap(&mut o, "      ✗ ", p.what);
+            } else if let Some(t) = &a.title {
+                wrap(&mut o, "      ", &format!("„{t}“"));
+            }
         }
     }
 
     if let Some(p) = &c.page {
         section(&mut o, "DIE SEITE");
         wrap(&mut o, "  ", &p.url);
-        let yes = |b: bool| if b { "ja" } else { "nein" };
         let _ = writeln!(o, "  Status:          {}", p.status);
         if let Some(t) = &p.title {
             wrap(&mut o, "  Titel:           ", t);
         }
-        let _ = writeln!(o, "  WordPress:       {}", yes(p.wordpress));
-        let _ = writeln!(o, "  Suchmaschinen:   {}", p.noindex.as_deref().map_or("erlaubt".to_owned(), |h| format!("ausgesperrt (noindex im {h})")));
+        if let Some(ph) = &p.placeholder {
+            wrap(&mut o, "  Das ist:         ", &format!("✗ {} – nicht die Website", ph.what));
+        }
+        let _ = writeln!(o, "  Gebaut mit:      {}", p.built_with.as_deref().unwrap_or(if p.wordpress { "WordPress" } else { "nicht erkennbar" }));
         if p.maintenance {
             let _ = writeln!(o, "  Wartungsmodus:   ja");
         }

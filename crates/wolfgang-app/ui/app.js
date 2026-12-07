@@ -742,6 +742,17 @@ function showReport(view) {
   $('printout').classList.add('printing');
   setTimeout(() => $('printout').classList.remove('printing'), 1200);
   setTimeout(() => Sound.print(), 150);
+  // Once the paper is out: the stamp. Green only if every line is a ✓.
+  const stamp = $('stamp'), pass = view.verdict === 'fine';
+  stamp.hidden = true;
+  stamp.className = pass ? 'pass' : 'fail';
+  stamp.firstElementChild.textContent = pass ? 'Bestanden' : 'Fehler!';
+  setTimeout(() => {
+    if (mode !== 'report' || reportText !== view.report) return;
+    stamp.hidden = false;
+    stamp.classList.add('down');
+    Sound.stamp();
+  }, 1350);
   play('hand', 1800, 'idle');
   restyle();
   setTimeout(() => Trophies.check(), 1500);

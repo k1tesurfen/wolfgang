@@ -285,6 +285,41 @@ body { display: grid; place-items: center; }
   -webkit-user-select: text;
   cursor: text;
 }
+/* The verdict as a rubber stamp next to the title: green only when every line is a ✓,
+   red as soon as one isn't — read the paper or don't. Only in the window; the text
+   itself (terminal, „Kopieren“) stays without it. */
+#paper { position: relative; } /* the stamp scrolls with the paper */
+#stamp {
+  position: absolute;
+  top: calc(var(--top) - 2.2 * var(--u));
+  /* In the gap between „…S SEITEN-CHECK“ and the date: counted in characters of the report. */
+  left: calc(15 * var(--u) + 27ch);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: calc(4.5 * var(--u));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#stamp span {
+  display: inline-block;
+  padding: calc(0.4 * var(--u)) calc(2.5 * var(--u));
+  border: calc(0.8 * var(--u)) solid currentColor;
+  border-radius: calc(2 * var(--u));
+  font: 800 calc(6.5 * var(--u)) / 1.15 ui-sans-serif, -apple-system, "Helvetica Neue", sans-serif;
+  letter-spacing: calc(0.3 * var(--u));
+  text-transform: uppercase;
+  transform: rotate(-9deg);
+  opacity: .85;
+  mix-blend-mode: multiply;
+}
+#stamp.pass span { color: #2e7d32; }
+#stamp.fail span { color: #c62828; }
+#stamp.down span { animation: stamp .22s cubic-bezier(.3, 0, .6, 1) both; }
+@keyframes stamp {
+  from { transform: rotate(-9deg) scale(2.2); opacity: 0; }
+  to { transform: rotate(-9deg) scale(1); opacity: .85; }
+}
+
 #printout-tools {
   position: absolute;
   top: calc(2 * var(--u));

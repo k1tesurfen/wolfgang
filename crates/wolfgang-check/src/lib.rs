@@ -6,7 +6,9 @@
 //! 2. The path: one request per hop, until the final page, with who redirected.
 //! 3. Every address of the domain asked on its own (old IPv6 records, one server
 //!    of several out of date).
-//! 4. The final page: title, WordPress, maintenance mode, noindex.
+//! 4. The final page: title, what it's built with, maintenance mode, noindex — and
+//!    whether it's the website at all and not a server's default page, a hoster's
+//!    placeholder or WordPress without its database (each address, too).
 //!
 //! Then findings with a level, and a verdict. [`report::text`] prints it all.
 
@@ -116,6 +118,9 @@ pub struct Address {
     pub error: Option<String>,
     /// IPv6 can't be tried from this Mac (no IPv6 on this network).
     pub untested: bool,
+    pub title: Option<String>,
+    /// What this address shows instead of the website.
+    pub placeholder: Option<web::Placeholder>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -124,6 +129,16 @@ pub struct Page {
     pub status: u16,
     pub title: Option<String>,
     pub wordpress: bool,
+    /// „WordPress“, „Astro“, „TYPO3“ …, or the generator tag as it is.
+    pub built_with: Option<String>,
+    /// Not the website but a stand-in: a default page, a placeholder, PHP source …
+    pub placeholder: Option<web::Placeholder>,
+    /// How many characters of text a visitor sees.
+    pub text_len: usize,
+    /// Whether the page loads scripts or stylesheets (a bare page with neither is suspicious).
+    pub assets: bool,
+    /// The answer was a web page (or something readable) and was read.
+    pub html: bool,
     /// Where `noindex` was found: „Meta-Tag“ or „X-Robots-Tag“.
     pub noindex: Option<String>,
     pub maintenance: bool,
@@ -250,11 +265,18 @@ pub fn check(input: &str, stage: &(dyn Fn(Stage) + Sync)) -> Result<Check, Strin
         } else {
             web::meta_noindex(&r.body).then(|| "Meta-Tag".to_owned())
         };
+        let built_with = web::built_with(&r.body);
+        let lower = r.body.to_ascii_lowercase();
         Some(Page {
             url: h.url.clone(),
             status: r.status,
             title: web::title(&r.body),
-            wordpress: web::is_wordpress(&r.body) || h.redirected_by.as_deref() == Some("WordPress"),
+            wordpress: web::is_wordpress(&r.body) || h.redirected_by.as_deref() == Some("WordPress") || built_with.as_deref() == Some("WordPress"),
+            built_with,
+            placeholder: web::placeholder(&h.url, &r.body),
+            text_len: web::visible_text(&r.body).chars().count(),
+            assets: lower.contains("<script") || lower.contains("stylesheet"),
+            html: r.content_type.as_deref().is_none_or(|t| t.contains("html")),
             noindex,
             maintenance: web::wordpress_maintenance(r.status, &r.body),
             meta_refresh: web::meta_refresh(&r.body),
@@ -502,7 +524,7 @@ fn each_address(url: &Url, host: &str, ips: &[IpAddr]) -> Vec<Address> {
             .iter()
             .map(|&ip| {
                 s.spawn(move || {
-                    let mut a = Address { host: host.to_owned(), ip, status: None, ms: None, server: None, error: None, untested: false };
+                    let mut a = Address { host: host.to_owned(), ip, status: None, ms: None, server: None, error: None, untested: false, title: None, placeholder: None };
                     if ip.is_ipv6() && !ipv6 {
                         a.untested = true;
                         return a;
@@ -511,6 +533,11 @@ fn each_address(url: &Url, host: &str, ips: &[IpAddr]) -> Vec<Address> {
                         Ok(r) => {
                             a.status = Some(r.status);
                             a.ms = Some(r.ms);
+                            a.title = web::title(&r.body);
+                            a.placeholder = web::placeholder(url.as_str(), &r.body).or_else(|| {
+                                // A redirect elsewhere from this address alone: follow it once, it may end on the install page.
+                                r.location.as_deref().and_then(|l| url.join(l).ok()).and_then(|to| web::placeholder(to.as_str(), ""))
+                            });
                             a.server = r.server;
                         }
                         Err(e) => a.error = Some(e),
@@ -619,8 +646,20 @@ fn findings(c: &Check) -> Vec<Finding> {
             let v6 = if a.ip.is_ipv6() { " Ein alter IPv6-Eintrag (AAAA) zeigt oft noch auf den früheren Server – dann geht die Seite für manche Besucher und für andere nicht." } else { "" };
             add(Level::Problem, Area::Server, format!("{host} unter {} antwortet nicht ({}), die anderen Adressen schon.{v6}", a.ip, a.error.as_deref().unwrap_or("")));
         }
+        // Some addresses show the website, others a stand-in: the domain is missing on one server.
+        let stand_ins: Vec<&&Address> = answering.iter().filter(|a| a.placeholder.is_some()).collect();
+        if !stand_ins.is_empty() && stand_ins.len() < answering.len() {
+            for a in &stand_ins {
+                let v6 = if a.ip.is_ipv6() { " Oft ein alter IPv6-Eintrag (AAAA), der noch auf einen anderen Server zeigt." } else { "" };
+                add(Level::Problem, Area::Server, format!("{host} unter {} liefert {} statt der Website, die anderen Adressen die echte Seite – auf diesem Server ist die Domain nicht eingerichtet.{v6}", a.ip, a.placeholder.as_ref().map_or("", |p| p.what)));
+            }
+            continue;
+        }
+        let titles: BTreeSet<&str> = answering.iter().filter_map(|a| a.title.as_deref()).collect();
         let statuses: BTreeSet<u16> = answering.iter().filter_map(|a| a.status).collect();
-        if statuses.len() > 1 {
+        if titles.len() > 1 && statuses.len() == 1 {
+            add(Level::Problem, Area::Server, format!("Die Server von {host} liefern verschiedene Seiten: {}. Wahrscheinlich läuft auf einem noch die alte Seite oder eine andere.", answering.iter().map(|a| format!("{} → „{}“", a.ip, a.title.as_deref().unwrap_or("ohne Titel"))).collect::<Vec<_>>().join(", ")));
+        } else if statuses.len() > 1 {
             add(Level::Problem, Area::Server, format!("Die Server von {host} antworten unterschiedlich: {}. Einer davon ist nicht auf dem gleichen Stand.", answering.iter().map(|a| format!("{} → {}", a.ip, a.status.unwrap_or(0))).collect::<Vec<_>>().join(", ")));
         } else if tested.len() > 1 && answering.len() == tested.len() {
             add(Level::Ok, Area::Server, format!("Alle {} Adressen von {host} antworten gleich.", tested.len()));
@@ -669,7 +708,24 @@ fn findings(c: &Check) -> Vec<Finding> {
     // The final page
     if let (Some(p), Some(r)) = (&c.page, last.and_then(|h| h.reply.as_ref())) {
         let wp = if p.wordpress { Area::WordPress } else { Area::Server };
+        let bare = p.status < 300 && p.html && p.placeholder.is_none() && p.built_with.is_none() && !p.wordpress && !p.assets && p.text_len < 200;
         match p.status {
+            _ if p.placeholder.is_some() => {
+                let ph = p.placeholder.as_ref().expect("checked");
+                let (area, why) = stand_in(ph.stand);
+                add(Level::Problem, area, format!("Der Server antwortet ({}), aber nicht mit der Website: Da kommt {}. {why}", p.status, ph.what));
+            }
+            // Unknown placeholders: tiny, no CMS, nothing loaded. Could also be a deliberate
+            // „coming soon“ page, so odd rather than a problem.
+            _ if bare => add(
+                Level::Odd,
+                Area::Server,
+                format!(
+                    "Der Server antwortet ({}), aber die Seite ist {} – kein CMS, kein Stylesheet, kein Script. Sieht eher nach einer Platzhalterseite aus als nach der Website.",
+                    p.status,
+                    if p.text_len == 0 { "leer".to_owned() } else { format!("fast leer ({} Zeichen Text{})", p.text_len, p.title.as_deref().map(|t| format!(", Titel „{t}“")).unwrap_or_default()) }
+                ),
+            ),
             _ if p.maintenance => add(Level::Problem, Area::WordPress, "WordPress steckt im Wartungsmodus – ein Update ist hängen geblieben. Die Datei .maintenance im WordPress-Ordner löschen hilft meistens.".into()),
             500 => add(Level::Problem, wp, if p.wordpress { "WordPress (bzw. PHP) hat einen Fehler (500). Ins Fehlerprotokoll beim Hoster gucken; oft ein Plugin oder Theme.".into() } else { "Der Server meldet einen internen Fehler (500).".into() }),
             502 | 504 => add(Level::Problem, Area::Server, format!("Der Server meldet {} – er selbst läuft, aber was dahinter (PHP, die eigentliche Seite) antwortet nicht.", p.status)),
@@ -678,8 +734,15 @@ fn findings(c: &Check) -> Vec<Finding> {
             401 | 403 => add(Level::Problem, Area::Server, format!("Zugriff verweigert ({}) – Passwortschutz, Firewall oder ein Sicherheits-Plugin?", p.status)),
             s if s >= 400 => add(Level::Problem, wp, format!("Die Seite antwortet mit Fehler {s}.")),
             s if s < 300 && r.ms > SLOW_MS => add(Level::Odd, Area::Server, format!("Die Seite lädt, braucht aber {:.1} Sekunden für die erste Antwort – bei WordPress fehlt oft ein Cache.", r.ms as f64 / 1000.0).replace('.', ",")),
-            s if s < 300 => add(Level::Ok, Area::Page, format!("Die Seite lädt ({s}) in {} ms{}.", r.ms, p.title.as_deref().map(|t| format!(": „{t}“")).unwrap_or_default())),
+            s if s < 300 => add(
+                Level::Ok,
+                Area::Page,
+                format!("Die Seite lädt ({s}) in {} ms{}{}.", r.ms, p.title.as_deref().map(|t| format!(": „{t}“")).unwrap_or_default(), p.built_with.as_deref().map(|b| format!(", gebaut mit {b}")).unwrap_or_default()),
+            ),
             _ => {}
+        }
+        if p.noindex.is_none() && p.status < 300 && p.placeholder.is_none() {
+            add(Level::Ok, Area::Page, "Suchmaschinen dürfen die Seite aufnehmen (kein noindex).".into());
         }
         if let Some(how) = &p.noindex {
             add(Level::Odd, Area::Page, format!("Suchmaschinen sind ausgesperrt (noindex im {how}) – nach einem Relaunch oft vergessen. In WordPress: Einstellungen → Lesen → „Suchmaschinen davon abhalten …“."));
@@ -691,6 +754,22 @@ fn findings(c: &Check) -> Vec<Finding> {
 
     f.sort_by_key(|x| std::cmp::Reverse(x.level));
     f
+}
+
+/// Where a stand-in points, and what to do about it.
+fn stand_in(stand: web::Stand) -> (Area, &'static str) {
+    use web::Stand::*;
+    match stand {
+        WebServer => (Area::Server, "Die Domain ist auf diesem Server nicht eingerichtet (kein vHost) – oder der DNS zeigt auf den falschen Server."),
+        Hoster => (Area::Server, "Die Domain ist beim Hoster angelegt, aber noch nicht mit dem Webspace/Ordner der Seite verbunden."),
+        Parked => (Area::Dns, "Die Domain zeigt gar nicht auf den Webspace – im DNS steht noch die Parkseite des Registrars."),
+        Suspended => (Area::Server, "Der Hoster hat das Paket abgeschaltet – beim Hoster klären (Rechnung, Vertrag)."),
+        Listing => (Area::Server, "Im Ordner der Domain liegt keine index-Datei – die Seite liegt im falschen Ordner oder die Domain zeigt auf den falschen."),
+        PhpSource => (Area::Server, "PHP läuft für diese Domain nicht – im Hosting-Panel PHP einschalten bzw. die PHP-Version wählen."),
+        WpDatabase => (Area::WordPress, "WordPress kommt nicht an seine Datenbank – nach einem Umzug meist falsche Zugangsdaten in wp-config.php (DB_NAME, DB_USER, DB_PASSWORD, DB_HOST)."),
+        WpInstall => (Area::WordPress, "WordPress will sich neu installieren: Die Datenbank ist leer oder der Tabellen-Präfix in wp-config.php passt nicht. Datenbank-Import vergessen?"),
+        WpFresh => (Area::WordPress, "Die Dateien sind da, aber nicht die Inhalte – die Datenbank der alten Seite ist nicht mit umgezogen."),
+    }
 }
 
 fn verdict(findings: &[Finding]) -> Verdict {
@@ -758,10 +837,23 @@ mod tests {
                 Hop { url: "https://example.de/".into(), reply: Some(reply(200, None, None)), error: None, redirected_by: None },
             ],
             addresses: vec![
-                Address { host: "example.de".into(), ip: "203.0.113.5".parse().unwrap(), status: Some(200), ms: Some(100), server: None, error: None, untested: false },
-                Address { host: "example.de".into(), ip: "2001:db8::5".parse().unwrap(), status: Some(200), ms: Some(110), server: None, error: None, untested: false },
+                Address { host: "example.de".into(), ip: "203.0.113.5".parse().unwrap(), status: Some(200), ms: Some(100), server: None, error: None, untested: false, title: None, placeholder: None },
+                Address { host: "example.de".into(), ip: "2001:db8::5".parse().unwrap(), status: Some(200), ms: Some(110), server: None, error: None, untested: false, title: None, placeholder: None },
             ],
-            page: Some(Page { url: "https://example.de/".into(), status: 200, title: Some("Start".into()), wordpress: true, noindex: None, maintenance: false, meta_refresh: None }),
+            page: Some(Page {
+                url: "https://example.de/".into(),
+                status: 200,
+                title: Some("Start".into()),
+                wordpress: true,
+                built_with: Some("WordPress".into()),
+                placeholder: None,
+                text_len: 2400,
+                assets: true,
+                html: true,
+                noindex: None,
+                maintenance: false,
+                meta_refresh: None,
+            }),
             findings: Vec::new(),
             verdict: Verdict::Fine,
         }
@@ -778,6 +870,7 @@ mod tests {
         assert_eq!(judge(&mut c), Verdict::Fine, "{:#?}", c.findings);
         assert!(c.findings.iter().any(|f| f.text.contains("DNS ist überall gleich")));
         assert!(c.findings.iter().any(|f| f.text.contains("http leitet auf https um")));
+        assert!(c.findings.iter().any(|f| f.text.contains("Suchmaschinen dürfen")));
     }
 
     #[test]
@@ -802,7 +895,7 @@ mod tests {
         let mut c = base();
         c.dns.views[1] = view(Source::Own, "ns2.hoster.de", &["198.51.100.9"], Some(3600));
         // The old server still listed at one nameserver serves an old copy.
-        c.addresses.push(Address { host: "example.de".into(), ip: "198.51.100.9".parse().unwrap(), status: Some(404), ms: Some(90), server: None, error: None, untested: false });
+        c.addresses.push(Address { host: "example.de".into(), ip: "198.51.100.9".parse().unwrap(), status: Some(404), ms: Some(90), server: None, error: None, untested: false, title: None, placeholder: None });
         assert_eq!(judge(&mut c), Verdict::Dns);
         assert!(c.findings[0].text.contains("uneinig"));
     }
@@ -830,6 +923,55 @@ mod tests {
         c.addresses[1].status = None;
         c.addresses[1].error = Some("keine Antwort (Zeitüberschreitung)".into());
         assert_eq!(judge(&mut c), Verdict::Dns);
+    }
+
+    #[test]
+    fn a_default_page_is_not_the_website() {
+        let mut c = base();
+        let p = c.page.as_mut().unwrap();
+        p.placeholder = web::placeholder(&p.url, "<title>Welcome to nginx!</title>");
+        (p.wordpress, p.built_with) = (false, None);
+        assert_eq!(judge(&mut c), Verdict::Server);
+        assert!(c.findings[0].text.contains("nginx") && c.findings[0].text.contains("vHost"), "{}", c.findings[0].text);
+
+        let mut c = base();
+        let p = c.page.as_mut().unwrap();
+        p.placeholder = web::placeholder("https://example.de/wp-admin/install.php", "");
+        assert_eq!(judge(&mut c), Verdict::WordPress);
+        assert!(c.findings[0].text.contains("Datenbank-Import"), "{}", c.findings[0].text);
+
+        let mut c = base();
+        c.page.as_mut().unwrap().placeholder = web::placeholder("https://example.de/", "<p>This domain is parked free, courtesy of GoDaddy.com</p>");
+        assert_eq!(judge(&mut c), Verdict::Dns);
+    }
+
+    #[test]
+    fn one_server_without_the_domain_is_found() {
+        let mut c = base();
+        c.addresses[1].placeholder = web::placeholder("https://example.de/", "<title>Apache2 Debian Default Page: It works</title>");
+        assert_eq!(judge(&mut c), Verdict::Server);
+        assert!(c.findings[0].text.contains("2001:db8::5") && c.findings[0].text.contains("Apache") && c.findings[0].text.contains("AAAA"), "{}", c.findings[0].text);
+    }
+
+    #[test]
+    fn two_servers_with_two_sites_are_found() {
+        let mut c = base();
+        c.addresses[0].title = Some("Müller Bau – Neu".into());
+        c.addresses[1].title = Some("Müller Bau".into());
+        assert_eq!(judge(&mut c), Verdict::Server);
+        assert!(c.findings[0].text.contains("verschiedene Seiten"), "{}", c.findings[0].text);
+    }
+
+    #[test]
+    fn a_bare_unknown_page_is_odd() {
+        let mut c = base();
+        let p = c.page.as_mut().unwrap();
+        (p.wordpress, p.built_with, p.assets, p.text_len, p.title) = (false, None, false, 38, Some("Willkommen".into()));
+        assert_eq!(judge(&mut c), Verdict::Odd);
+        assert!(c.findings[0].text.contains("fast leer (38 Zeichen"), "{}", c.findings[0].text);
+        // The same size with a stylesheet is just a small site.
+        c.page.as_mut().unwrap().assets = true;
+        assert_eq!(judge(&mut c), Verdict::Fine);
     }
 
     #[test]

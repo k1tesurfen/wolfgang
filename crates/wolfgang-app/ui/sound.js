@@ -60,6 +60,7 @@ const Sound = (() => {
     /** Wilma: a sleepy „mrrp“ and a proper „miau“. */
     mrrp() { tone(380, 0.09, { type: 'triangle', vol: 0.05, slide: 140 }); tone(520, 0.08, { type: 'triangle', vol: 0.04, when: 0.08, slide: -60 }); },
     meow() { tone(560, 0.12, { type: 'triangle', vol: 0.05, slide: 260 }); tone(820, 0.22, { type: 'triangle', vol: 0.05, when: 0.11, slide: -380 }); },
+    stamp() { noise(0.07, { vol: 0.14, cutoff: 450 }); tone(80, 0.09, { type: 'sine', vol: 0.09 }); },
     confirm() { tone(523, 0.05, { vol: 0.03 }); tone(784, 0.07, { vol: 0.03, when: 0.05 }); },
     back() { tone(523, 0.05, { vol: 0.03 }); tone(392, 0.07, { vol: 0.03, when: 0.05 }); },
     /** A stamp per finished file. */

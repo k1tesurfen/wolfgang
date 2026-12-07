@@ -300,7 +300,12 @@ nicht überall angekommen, und er sagt, wie lange das noch dauern kann. Dann fol
 Schritt für Schritt bis zur Seite und schreibt dazu, wer jeweils umgeleitet hat (WordPress und Yoast
 verraten sich, Cloudflare und der Webserver auch). Jede Adresse der Domain fragt er einzeln, auch
 IPv6 – ein alter AAAA-Eintrag, der noch auf den früheren Server zeigt, fällt so auf. Auf der Seite
-selbst guckt er nach Fehlern, WordPress' Wartungsmodus und `noindex`. Oben sagt er in einem Satz,
+selbst guckt er nach Fehlern, WordPress' Wartungsmodus und `noindex` – und ob da überhaupt die
+Website kommt: Eine Standardseite von nginx oder Apache, die Platzhalterseite von Plesk oder cPanel,
+eine Parkseite, eine nackte Dateiliste, PHP als Quelltext oder ein WordPress ohne seine Datenbank
+antworten auch mit 200, das erkennt er (auch einzeln pro Adresse, falls nur ein Server die Domain
+nicht kennt). Er sagt, womit die Seite gebaut ist (WordPress, Astro, TYPO3 …); eine fast leere Seite,
+an der nichts davon zu erkennen ist, nennt er verdächtig. Oben sagt er in einem Satz,
 was los ist; darunter kommt der Bericht wie frisch aus dem Nadeldrucker – zum Scrollen, Kopieren
 (etwa für die Mail an den Hoster) und mit × wieder weg. Geprüft wird von deinem Netz aus; Zertifikate
 schaut er sich nicht an (die erneuern sich bei euch von selbst).

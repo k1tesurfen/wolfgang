@@ -564,6 +564,13 @@ Then the same pipeline as milestone 5: `wolfgang-art import` → hand-editable s
 - Lines in `dialogue/de.yaml` under `check:` (looking, fine, odd, dns, server, wordpress) with `{host}` and `{finding}`; an idle line hints at ⌘V. CLI: `wolfgang check <url> [--json]`, exit 0 fine/odd, 1 problem, 2 not a URL.
 - Tests: DNS packets, page parsing, wrapping, and the verdict for a healthy site, a change on its way, a stale IPv6 address, disagreeing nameservers, load balancing, WordPress 500 and redirect loops, noindex, slow pages, an unknown domain; the CLI refusing non-URLs. Tried live on artismedia.de, github.com, example.com, neverssl.com and an unregistered domain. The printout was looked at in the browser mock (`?check`); the real window's ⌘V wasn't tried yet.
 
+**Step 1b: is it the website at all? (2026-12-07)**
+- A web server's default page answers 200 too. `web::placeholder` recognises stand-ins by phrases from the pages themselves: nginx/Apache/IIS/Caddy default pages, Plesk/cPanel/„Hier entsteht …“ placeholders, parking and for-sale pages, suspended accounts, „Index of /“, PHP handed out as source, and WordPress without its content (database error, `install.php`, a fresh „Hallo Welt!“ install — only when the page is short, a real blog may still list that post). Each has an area (parking → DNS, WordPress ones → WordPress, the rest → server) and what to do.
+- `web::built_with`: the generator tag, then telltale paths (`/_astro/`, `/wp-content/`, `/typo3conf/` …). A 2xx page with no stand-in, nothing recognised, no script or stylesheet and under 200 characters of visible text is odd („sieht nach einer Platzhalterseite aus“): that's how unknown hoster placeholders get caught. Odd, not a problem — it could be a deliberate „coming soon“.
+- Every address is checked the same way, and its title kept: one address with a stand-in while others show the site, or addresses with different titles, is a server problem (the domain missing on one server; old and new server both still answering).
+- Nothing is remembered between checks on purpose: the check is a last resort in a panic, on sites Wolfgang has never seen.
+- Tried live: nginx default page and a directory listing served locally, wordpress.org, astro.build, typo3.org, example.com, nginx.org (none flagged wrongly).
+
 **Step 2**
 - **Redirect list after a relaunch:** drop a CSV or Excel list of old URLs (the table import from today) — Wolfgang checks where each one ends and lists 404s, loops and chains.
 - **Mail DNS:** MX, SPF, DMARC, common DKIM selectors — „warum landen die Mails im Spam?“
