@@ -27,6 +27,13 @@ idle:
   - "Wilma schläft schon wieder. Recht hat sie."
   - "Pssst, Wilma macht gerade Mittagsschlaf. Aber leg ruhig was hin."
   - "Webseite spinnt? Adresse kopieren, hier ⌘V drücken – ich guck sie mir an."
+  - "Schreibtisch ist frei. Wenn was anfällt, leg's einfach hier ab."
+  - "Tabellen, Schriften oder 'n ganzes Video? Ich nehm, was kommt."
+  - "Aufnahme von der Besprechung? Leg sie hin, ich schreib auf, was gesagt wurde."
+  - "Hier eilt nix. Leg einfach was hin, wenn du so weit bist."
+  - "Aufgeräumter Schreibtisch hat auch was. Ich warte hier."
+  - "Hab noch 'ne alte Platte auf dem Teller. Nimm dir ruhig Zeit."
+  - "Ganz schön eng hier? Mit ⌘+ wird das ganze Büro größer."
 
 working:
   - "Moment, bin dran …"
@@ -38,6 +45,12 @@ working:
   - "Das hier hin und den da dran. So haben wir's bald."
   - "Läuft und läuft. Wie ein guter Film."
   - "Wilma passt auf, dass nix runterfällt."
+  - "Düdüdü … ach, der Ohrwurm von heute Morgen. Wo war ich? Ach ja, hier."
+  - "Keine Hektik. Gute Arbeit braucht ihre Ruhe."
+  - "Eins links, eins rechts, keins fallen lassen … klappt doch."
+  - "Schnurrt wie ein Kätzchen. Und damit mein ich ausnahmsweise nicht Wilma."
+  - "Mmmh, der Stapel wird kleiner. Oder ich werd größer. Eins von beiden."
+  - "Tipp, klack, fertig … na, fast fertig. Ein Stückchen noch."
 
 # „Guck mal, die Seite“: eine eingefügte Adresse prüfen. Erst „looking“, dann
 # eine Zeile zum Ergebnis; darunter kommt der ausgedruckte Bericht.
@@ -47,18 +60,30 @@ check:
     - "Moment, ich guck mir {host} mal an …"
     - "{host}? Ich frag mal rum …"
     - "Mal sehen, was {host} so treibt …"
+    - "Mal gucken, was bei {host} los ist …"
+    - "Ich klopf {host} kurz ab. Moment …"
+    - "DNS, Server, einmal alles durch für {host} …"
   fine:
     - "Alles in Ordnung mit {host}. DNS, Weiterleitungen, Server – sauber."
     - "Kann nix finden. {host} läuft, wie's soll."
+    - "Gute Nachricht: {host} steht da wie 'ne Eins."
+    - "Hab von vorn bis hinten durchgeguckt – {host} hat nix. Manchmal ärgert einen bloß der eigene Rechner."
+    - "Grünes Licht für {host}. Wenn die Seite trotzdem zickt, probier's mal im anderen Browser oder übers Handy."
   odd:
     - "Läuft, aber eine Sache ist komisch: {finding}"
     - "Geht – aber guck mal: {finding}"
   dns:
     - "Das liegt am DNS, nicht an eurem WordPress. {finding}"
+    - "Bei {host} hakt's am DNS – quasi dem Telefonbuch vom Internet, hab ich mir sagen lassen. {finding}"
+    - "Server und WordPress bei {host} sehen gut aus, nur der Weg dahin stimmt noch nicht. {finding}"
   server:
     - "Am DNS liegt's nicht, das ist der Server. {finding}"
+    - "Ich hab {host} durchgeklingelt – die Nummer stimmt, aber der Server hebt schief ab. {finding}"
+    - "Bei {host} findet man die Adresse – das DNS stimmt –, nur der Server macht schlapp. {finding}"
   wordpress:
     - "DNS und Server sind in Ordnung – das ist WordPress. {finding}"
+    - "Ich hab {host} durchgesehen – bis zur Haustür passt alles, drinnen klemmt WordPress. {finding}"
+    - "Bei {host} laufen Server und DNS, nur WordPress zickt rum. {finding}"
 
 nodes:
   # ── Ankommen ───────────────────────────────────────────────────────────────
@@ -70,6 +95,9 @@ nodes:
           "Na, was hast du mir mitgebracht? Lass mal sehen …",
           "Moin! Zeig mal her, was du da hast.",
           "Ah, Arbeit. Schön. Mal gucken …",
+          "Oh, Nachschub! Ich setz mal kurz die Brille gerade …",
+          "Endlich wieder was los auf dem Tisch. Sekunde …",
+          "Kaffeetasse zur Seite – jetzt wird's interessant.",
         ]
       - when: [only_images]
         text:
@@ -738,6 +766,9 @@ nodes:
       - [
           "Kein Ding. Wenn du's dir anders überlegst, ich bin hier.",
           "Alles klar, dann nicht. Ich lauf ja nicht weg.",
+          "Hab noch nix angerührt, also alles entspannt.",
+          "Gut, dann bleibt hier alles genau so liegen.",
+          "Na gut, dann guck ich mir die ein andermal an.",
         ]
     go:
       - { to: "@cancel" }
@@ -790,7 +821,17 @@ nodes:
   bye:
     mood: happy
     say:
-      - ["Gern geschehen!", "Immer wieder gern.", "Dafür nicht. Bis zum nächsten Stapel!"]
+      - [
+          "Gern geschehen!",
+          "Immer wieder gern.",
+          "Dafür nicht. Bis zum nächsten Stapel!",
+          "Hat mir Spaß gemacht, ganz ehrlich.",
+          "Ich sag ja, wir sind ein gutes Team.",
+          "Alles gut, genau dafür sitz ich hier.",
+          "Schön, dass wir das vom Tisch haben.",
+          "Da nehm ich doch glatt 'nen Schluck Kaffee drauf.",
+          "Kann sich sehen lassen, oder?",
+        ]
     go:
       - { to: "@end" }
 
