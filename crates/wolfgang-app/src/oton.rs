@@ -50,8 +50,14 @@ fn socket() -> Option<PathBuf> {
     Some(support()?.join("ot.sock"))
 }
 
-/// The files that differ between two builds of oton.
-const BUILD_FILES: [&str; 3] = ["Contents/MacOS/oton", "Contents/MacOS/ot", "Contents/Info.plist"];
+/// The files that differ between two builds of oton. The signature's resource list catches a change
+/// to the resources alone (a new icon with the same binary).
+const BUILD_FILES: [&str; 4] = [
+    "Contents/MacOS/oton",
+    "Contents/MacOS/ot",
+    "Contents/Info.plist",
+    "Contents/_CodeSignature/CodeResources",
+];
 
 /// `dest` is the same build as `src`.
 fn same_build(src: &Path, dest: &Path) -> bool {
@@ -235,8 +241,8 @@ mod tests {
 
     fn fake_build(dir: &Path, version: &str) -> PathBuf {
         let app = dir.join("oton.app");
-        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
         for f in BUILD_FILES {
+            std::fs::create_dir_all(app.join(f).parent().unwrap()).unwrap();
             std::fs::write(app.join(f), format!("{f} {version}")).unwrap();
         }
         app
