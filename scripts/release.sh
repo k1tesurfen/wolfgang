@@ -1,6 +1,6 @@
 #!/bin/bash
 # Releases from this Mac: tests, builds every released character (characters.json,
-# "release": true — Wolfgang, Ully, Burgunde), tags and uploads it all to GitHub as
+# "release": true — currently only Wolfgang), tags and uploads it all to GitHub as
 # one release.
 #
 #   scripts/release.sh             # creates a *draft* release to check first
