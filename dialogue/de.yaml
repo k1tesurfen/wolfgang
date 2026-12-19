@@ -85,6 +85,113 @@ check:
     - "Ich hab {host} durchgesehen – bis zur Haustür passt alles, drinnen klemmt WordPress. {finding}"
     - "Bei {host} laufen Server und DNS, nur WordPress zickt rum. {finding}"
 
+# „Wie darf ich dich nennen?“ – einmal gefragt, auf dem leeren Schreibtisch.
+# ask_new: beim allerersten Start. ask_known: für alle, die Wolfgang schon kennen
+# (einmal nach dem Update). got: nach einem Namen ({user}). skipped: nach „Sag ich nicht“.
+# Jeder Eintrag ist eine Sprechblase (eine Zeile oder eine Liste zur Auswahl).
+name:
+  ask_new:
+    - "Ah, Besuch! Ich bin {name}. Das hier ist mein Büro, und die Katze da unten ist Wilma."
+    - "Wie darf ich dich nennen?"
+  ask_known:
+    - [
+        "Sag mal … wir haben uns nie richtig vorgestellt. Meinen Namen kennst du ja, deinen hab ich nie mitbekommen.",
+        "Mir fällt gerade was auf: Du weißt, wie ich heiße – aber ich weiß gar nicht, wie du heißt. Nach all der Zeit!",
+      ]
+    - "Wie darf ich dich nennen?"
+  got:
+    - [
+        "{user}. Schöner Name, hab ich mir gemerkt.",
+        "{user}, alles klar. Merk ich mir.",
+        "Freut mich, {user}. Das merk ich mir sogar ohne Notizbuch.",
+        "Ah, {user}! Schön, dass du da bist.",
+        "Sitzt, {user}! Und falls ich's je vergess, kriegst du meinen Kaffee.",
+      ]
+    - "Leg mir einfach was auf den Tisch, wenn du so weit bist."
+  skipped:
+    - [
+        "Auch gut, dann bleibt's beim Du.",
+        "Kein Problem. Ein bisschen Geheimnis schadet dem Büro nicht.",
+        "Verstehe ich. Ich red ja sowieso lieber über deine Dateien als über Namen.",
+        "Alles gut, geht mich ja auch nix an. Und Wilma fragt sowieso niemanden.",
+        "Geht völlig klar. Hauptsache, wir kriegen den Kram hier vom Tisch.",
+      ]
+    - "Falls du's dir anders überlegst: Am Computer da drüben kannst du ihn jederzeit eintragen."
+
+# Die erste Begrüßung des Tages im Büro (statt der Zeile für den leeren Schreibtisch),
+# auch wenn das Büro über Nacht offen war. Je Tageszeit eine Liste zur Auswahl;
+# comeback nach zwei Wochen oder mehr ohne Begrüßung. Leere Liste: keine Begrüßung.
+#
+# {user} ist der Name, den die Person Wolfgang gesagt hat. Er geht nur in den
+# Sprechzeilen der Knoten (say), hier bei greetings und bei trophies. Zu jeder Zeile
+# mit {user} gehört in dieselbe Liste eine ohne: Die kommt, wenn es keinen Namen gibt
+# oder Wolfgang ihn heute schon dreimal gesagt hat.
+greetings:
+  morning:
+    - "Moin, {user}! Einmal kurz frische Luft reinlassen, dann kann der Tag starten."
+    - "Guten Morgen! Schön, dass du da bist. Neuer Tag, neues Glück."
+    - "Moin! Der erste Kaffee zieht gerade durch. Riecht schon richtig gut hier."
+    - "Moin! Bin mit dem Rad durch die Morgenluft. Macht direkt wach."
+    - "Da bist du ja, {user}. Moin! Dann legen wir mal los."
+    - "Moin! Einmal durchatmen, dann gehen wir den Tag ganz gemütlich an."
+  day:
+    - "Moin, {user}! Genau richtig – der zweite Kaffee ist gerade fertig."
+    - "Na sowas, dich hab ich heute ja noch gar nicht gesehen! Schön, dass du da bist."
+    - "Hallo! Für 'nen guten Morgen ist's wohl zu spät, also: 'nen wunderbaren Tag dir!"
+    - "Ach guck an, {user}! Die Sonne steht schon hoch – lass es uns entspannt angehen."
+    - "Jubdidubdidub … oh, hallo! Schön, dass du vorbeiguckst."
+    - "Da bist du ja! Wilma und ich dachten schon, du machst heute ganz geheim Pause."
+  evening:
+    - "Moin, {user}! Eigentlich wäre ja Feierabend, aber für dich mach ich gern noch 'ne Extraschicht."
+    - "Na sowas, doch noch jemand da. Eigentlich ist längst Feierabend – aber komm, ich helf dir gern."
+    - "Guten Abend! Ich hab gerade noch 'ne alte Platte aufgelegt. Spät dran heute, aber ich bin noch da."
+    - "Ah, guten Abend, {user}! Die anderen haben längst Schluss gemacht, aber mich stört's nicht."
+    - "Späte Runde heute, was? Eigentlich solltest du längst auf dem Sofa liegen – schön, dass du da bist."
+    - "Moin am späten Abend! Mach dir keinen Stress mehr – was noch weg muss, kriegen wir fix hin."
+  night:
+    - "Nanu, noch Licht an? Hallo, {user}. Mach nicht mehr zu lang, ja?"
+    - "Oh, hallo! Ich hab wohl kurz genickt. Guck, dass du bald schlafen gehst."
+    - "Du noch hier? Wilma pennt tief und fest. Geh du auch bald ins Bett."
+    - "Huch, hallo! Um die Uhrzeit? Halt dich nicht zu lang auf, ab ins Bett nachher."
+    - "Hallo, {user} … spät dran, oder früh? Ich sag nix, aber Schlaf wär auch gut."
+    - "Na sowas, noch wach? Den Kaffee lass ich mal aus. Guck, dass du bald ins Bett kommst."
+  comeback:
+    - "Na sieh mal einer an, {user}! Da bist du ja wieder – ich freu mich echt, dass du reinschaust."
+    - "Hallo! Wilma hat in der Zwischenzeit das ganze Büro bewacht. Hauptsächlich im Schlaf, aber immerhin."
+    - "Da bist du ja wieder. Die Pflanzen hab ich übrigens am Leben gehalten – irgendwie, frag nicht wie."
+    - "Ach Mensch, wie gut! Ich hab 'ne neue Platte aufgetrieben, während du weg warst. Mach's dir bequem."
+    - "Ach, tut das gut, dich wieder hier zu haben, {user}! Komm erstmal in Ruhe an."
+    - "Hallo, welch feiner Besuch! Ich hab hier die Stellung gehalten – alles genau wie du's gelassen hast."
+
+# Trophäenregal. {title}: die Trophäe bzw. der Rang, {count}: wie viele, {level}: die Stufe.
+trophies:
+  one:
+    - "Guck mal ins Regal: „{title}“ steht jetzt da."
+    - "Oh, eine neue Trophäe: „{title}“! Die stell ich gleich zu den anderen."
+    - "„{title}“ – na, wenn das mal keinen Platz im Regal verdient."
+    - "Ich hab dir was ins Regal gestellt: „{title}“."
+    - "„{title}“ – stark, {user}! Ich mach schon mal daneben Platz, falls es so weitergeht."
+    - "„{title}“ glänzt ganz schön. Macht sich gut da rechts im Bücherregal."
+    - "Nicht schlecht! „{title}“ steht jetzt offiziell im Regal. Ich genehmig mir darauf 'nen Kaffee – für uns beide."
+    - "Hast dir gerade „{title}“ verdient. Wilma hat sogar kurz hochgeguckt – für ihre Verhältnisse ist das 'n Applaus."
+  several:
+    - "{count} neue Trophäen fürs Regal! Zuletzt: „{title}“."
+  # Das Büro geht auf, und inzwischen (Normaler Modus, Kommandozeile) ist ein Haufen dazugekommen.
+  while_away:
+    - "Schön, dass du wieder im Büro bist! In der Zwischenzeit sind {count} Trophäen dazugekommen – guck mal ins Regal."
+  # Mehr als drei auf einmal, mitten im Büro.
+  pile:
+    - "{count} neue Trophäen auf einmal! Mein Regal wird langsam voll."
+  level_up:
+    - "Glückwunsch, du bist aufgestiegen: Stufe {level}, {title}!"
+    - "Stufe {level}, {title} – das hast du dir ehrlich verdient, {user}. Weiter so."
+    - "Hab's grad gesehen: Stufe {level}, {title}. Macht mich schon ein bisschen stolz."
+    - "Jetzt also {title}, Stufe {level}. Langsam machst du mir hier Konkurrenz."
+    - "{title} auf Stufe {level}. Da muss ich glatt die Brille geraderücken."
+  # Hängt an eine Trophäen-Zeile an.
+  level_up_too:
+    - "Und du bist jetzt Stufe {level}: {title}."
+
 nodes:
   # ── Ankommen ───────────────────────────────────────────────────────────────
 
@@ -818,10 +925,23 @@ nodes:
         }
       - { label: "Danke, {name}!", to: bye }
 
+  # Nach einem großen Stapel (ab 50 Dateien) gilt die Bedingung big_pile: dann
+  # kommen nur die Abschiede dafür, nicht die üblichen.
   bye:
     mood: happy
     say:
-      - [
+      - when: [big_pile]
+        text:
+          [
+            "Schön war's! Hat richtig Spaß gemacht, so 'nen großen Berg gemeinsam abzutragen.",
+            "{user}, jederzeit wieder. Wenn wir loslegen, bewegt sich hier richtig was.",
+            "Freut mich! Der Tisch ist wieder leer – ein richtig rundes Stück Arbeit heute.",
+            "Ach, mir hat's doch genauso gutgetan. So macht Büroarbeit richtig Laune!",
+            "Hat sich gelohnt, zusammen dranzubleiben. Jetzt kurz durchatmen, {user}!",
+            "War mir ein Fest! So was Großes hatten wir lang nicht mehr auf dem Tisch.",
+          ]
+      - when: ["!big_pile"]
+        text: [
           "Gern geschehen!",
           "Immer wieder gern.",
           "Dafür nicht. Bis zum nächsten Stapel!",

@@ -329,6 +329,41 @@ fn idle_line(state: State<AppState>) -> String {
     lock(&state).idle_line()
 }
 
+/// „Wie darf ich dich nennen?“, until it's answered.
+#[tauri::command]
+fn name_question(state: State<AppState>) -> Option<session::NameQuestion> {
+    lock(&state).name_question()
+}
+
+/// A name, or `null` for „Sag ich nicht“; Wolfgang's reply.
+#[tauri::command]
+fn name_answer(state: State<AppState>, name: Option<String>) -> Res<Vec<String>> {
+    lock(&state).name_answer(name)
+}
+
+#[tauri::command]
+fn user_name(state: State<AppState>) -> Option<String> {
+    lock(&state).user_name()
+}
+
+/// From the settings: a new name, or `null`/blank for none.
+#[tauri::command]
+fn set_user_name(state: State<AppState>, name: Option<String>) -> Res<Option<String>> {
+    lock(&state).set_user_name(name)
+}
+
+/// The first greeting of the day, once a day (`null` otherwise).
+#[tauri::command]
+fn greeting_line(state: State<AppState>) -> Option<String> {
+    lock(&state).greeting_line()
+}
+
+/// Wolfgang's line about new trophies or a new rank (from the dialogue file).
+#[tauri::command]
+fn trophy_line(state: State<AppState>, key: String, title: Option<String>, count: Option<u64>, level: Option<u64>) -> String {
+    lock(&state).trophy_line(&key, title.as_deref().unwrap_or_default(), count.unwrap_or(0), level.unwrap_or(0))
+}
+
 #[tauri::command]
 fn settings(state: State<AppState>) -> Defaults {
     lock(&state).defaults()
@@ -688,11 +723,15 @@ fn frontend_ready(app: AppHandle, errors: Vec<String>, scale: f64) {
 
 fn main() {
     let store_path = UserStore::default_path();
-    news::init(&news::default_path()); // before anything new is written next to the settings
+    // Before anything new is written next to the settings: is this the very first start?
+    let first_start = !["settings.json", "stats.json"].iter().any(|f| store_path.with_file_name(f).exists());
+    news::init(&news::default_path());
     let store = UserStore::load(&store_path).map(|l| l.store).unwrap_or_default();
     let script = wolfgang_dialogue::load().unwrap_or_else(|_| wolfgang_dialogue::builtin());
+    let mut office = Office::new(store_path, store, script);
+    office.first_start = first_start;
     let state = AppState {
-        office: Mutex::new(Office::new(store_path, store, script)),
+        office: Mutex::new(office),
         cancel: Arc::new(AtomicBool::new(false)),
         pending: Mutex::new(Vec::new()),
         update: Mutex::new(None),
@@ -712,6 +751,12 @@ fn main() {
             cancel,
             working_line,
             idle_line,
+            name_question,
+            name_answer,
+            user_name,
+            set_user_name,
+            greeting_line,
+            trophy_line,
             settings,
             set_settings,
             presets,

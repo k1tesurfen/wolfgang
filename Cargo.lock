@@ -6243,6 +6243,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "wolfgang-app"
 version = "2.3.10"
 dependencies = [
+ "chrono",
  "fastrand",
  "objc2",
  "objc2-app-kit",
@@ -6342,6 +6343,7 @@ dependencies = [
 name = "wolfgang-dialogue"
 version = "2.3.10"
 dependencies = [
+ "chrono",
  "fastrand",
  "serde",
  "serde_json",

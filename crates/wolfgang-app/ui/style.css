@@ -229,6 +229,22 @@ body { display: grid; place-items: center; }
   white-space: nowrap;
 }
 .muted { opacity: .7; font-size: calc(4.8 * var(--u)); }
+/* The name in the settings: a plain field in the panel's ink, as tall as the buttons. */
+.namefield {
+  width: calc(62 * var(--u));
+  font: inherit;
+  font-size: calc(4.8 * var(--u));
+  line-height: 1.5;
+  color: var(--ink);
+  background: #fffaf0;
+  border: calc(0.75 * var(--u)) solid var(--ink);
+  padding: 0 calc(1.5 * var(--u));
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.namefield::placeholder { color: #8a7a68; }
+.namefield:focus { background: #fff; }
 .preset { display: flex; justify-content: space-between; align-items: center; gap: calc(4 * var(--u)); margin-bottom: calc(3 * var(--u)); }
 .preset .desc { font-size: calc(4.5 * var(--u)); opacity: .7; }
 

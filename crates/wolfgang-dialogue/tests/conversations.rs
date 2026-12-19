@@ -709,3 +709,33 @@ fn transcripts_come_with_an_estimate() {
     pick(&mut c, "Mit Zeitangaben");
     assert!(said(&c).contains("etwa 4 Minuten"), "an hour of meeting: {}", said(&c));
 }
+
+/// `{user}` lines: never without a name, sometimes with one, and at most a few a day.
+#[test]
+fn the_name_comes_up_now_and_then() {
+    use std::sync::Arc;
+    use wolfgang_dialogue::named::PER_DAY;
+    let yaml = r#"
+start: a
+after_run: a
+after_cancel: a
+nodes:
+  a:
+    say: [["Moin, {user}!", "Moin!"]]
+    go: [{ to: "@end" }]
+"#;
+    let script = Arc::new(wolfgang_dialogue::Script::parse(yaml).unwrap());
+    let t = tempfile::tempdir().unwrap();
+    let ws = Workspace::open(&[hotel(t.path())]).unwrap();
+    let greet = |store: &UserStore, seed| match Conversation::new(script.clone(), Context::new(&ws, store), seed).step() {
+        Step::End { lines, .. } => lines[0].clone(),
+        other => panic!("{other:?}"),
+    };
+    let anonymous = UserStore::default();
+    assert!((0..30).all(|s| greet(&anonymous, s) == "Moin!"), "no name, no named line");
+    let mut sanne = UserStore::default();
+    sanne.set_user_name(Some("sanne"));
+    let lines: Vec<String> = (0..40).map(|s| greet(&sanne, s)).collect();
+    let named = lines.iter().filter(|l| *l == "Moin, Sanne!").count();
+    assert_eq!(named, PER_DAY as usize, "{lines:?}");
+}

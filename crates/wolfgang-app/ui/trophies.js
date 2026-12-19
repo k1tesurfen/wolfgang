@@ -91,7 +91,8 @@ const Trophies = (() => {
   /* ── News: asked after runs, checks, pats … and when the office opens ── */
 
   let line = null; // what Wolfgang says next time he's free
-  const pick = list => list[Math.floor(Math.random() * list.length)];
+  // The lines live in dialogue/de.yaml (trophies:), where they may use the user's name.
+  const say = (key, vars = {}) => api.invoke('trophy_line', { key, ...vars }).catch(() => '');
 
   /** Shows what's new. `welcome`: the office just opened (maybe after a long time in normal mode). */
   async function check({ welcome = false } = {}) {
@@ -102,25 +103,16 @@ const Trophies = (() => {
     if (n > 3 || (welcome && n > 1)) {
       // A whole pile: one summary, no single trophy.
       toast({ kicker: welcome ? 'Während du weg warst' : 'Ganz schön was los', title: `${n.toLocaleString('de-DE')} neue Trophäen`, sub: 'Steht alles im Regal.', sound: () => Sound.trophy(), ms: 8000 });
-      line = welcome
-        ? `Schön, dass du wieder im Büro bist! In der Zwischenzeit sind ${n} Trophäen dazugekommen – guck mal ins Regal.`
-        : `${n} neue Trophäen auf einmal! Mein Regal wird langsam voll.`;
+      line = await say(welcome ? 'while_away' : 'pile', { count: n });
     } else if (n) {
       got.forEach(a => toast({ icon: icon(a.rank), kicker: a.secret ? 'Geheime Trophäe!' : 'Neue Trophäe', title: a.title, sub: named(a.text), sound: () => Sound.trophy() }));
       const a = got[n - 1];
-      line = n > 1
-        ? `${n} neue Trophäen fürs Regal! Zuletzt: „${a.title}“.`
-        : pick([
-            `Guck mal ins Regal: „${a.title}“ steht jetzt da.`,
-            `Oh, eine neue Trophäe: „${a.title}“! Die stell ich gleich zu den anderen.`,
-            `„${a.title}“ – na, wenn das mal keinen Platz im Regal verdient.`,
-            `Ich hab dir was ins Regal gestellt: „${a.title}“.`,
-          ]);
+      line = await say(n > 1 ? 'several' : 'one', { count: n, title: a.title });
     }
     if (news.rank) {
       const r = news.rank, title = named(r.title);
       toast({ star: true, kicker: `Stufe ${r.level}`, title, sub: 'Aufgestiegen!', sound: () => Sound.levelUp() });
-      line = line ? `${line} Und du bist jetzt Stufe ${r.level}: ${title}.` : `Glückwunsch, du bist aufgestiegen: Stufe ${r.level}, ${title}!`;
+      line = line ? `${line} ${await say('level_up_too', { level: r.level, title })}` : await say('level_up', { level: r.level, title });
     }
   }
 

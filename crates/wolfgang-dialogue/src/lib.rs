@@ -7,12 +7,13 @@
 pub mod context;
 pub mod conversation;
 pub mod draft;
+pub mod named;
 pub mod script;
 pub mod template;
 
 pub use context::Context;
 pub use conversation::{AnswerView, Conversation, InputView, Step};
-pub use script::{CheckLines, Mood, Script, ScriptError};
+pub use script::{CheckLines, Greetings, Mood, NameLines, Script, ScriptError, TrophyLines};
 
 use std::sync::Arc;
 

@@ -3,6 +3,7 @@
 use crate::context::{describe_audio, describe_images, describe_transcript, describe_videos, format_bytes, format_duration, format_estimate, join_and, pile_list, Context};
 use crate::draft::{Draft, Mode, Template};
 use crate::script::{Each, Foreach, InputKind, Line, Mood, Node, Script, Value};
+use crate::named;
 use crate::template::{self, Var};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -15,6 +16,8 @@ use wolfgang_core::{ImageFormat, RerunPolicy, RunSettings, UserStore};
 /// Safety net against `go` loops in a broken dialogue file.
 const MAX_HOPS: usize = 64;
 const DEFAULT_TEXT_MAX: usize = 80;
+/// From this many converted files on, a run counts as a big pile (`big_pile`).
+pub const BIG_PILE: usize = 50;
 
 /// What the frontend should show next.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -423,17 +426,23 @@ impl Conversation {
     }
 
     /// Random variant, but never the same one twice in a row.
+    /// Lines with `{user}` only with a name, and only while today's names last.
     fn pick_line(&mut self, variants: &[String]) -> String {
-        if variants.is_empty() {
+        let named = self.ctx.store.user_name.is_some() && named::available();
+        let pool = named::pool(variants, named);
+        if pool.is_empty() {
             return String::new();
         }
         let key = variants[0].clone();
-        let mut i = self.rng.usize(..variants.len());
-        if variants.len() > 1 && self.last_variant.get(&key) == Some(&i) {
-            i = (i + 1) % variants.len();
+        let mut i = self.rng.usize(..pool.len());
+        if pool.len() > 1 && self.last_variant.get(&key) == Some(&i) {
+            i = (i + 1) % pool.len();
         }
         self.last_variant.insert(key, i);
-        let text = variants[i].clone();
+        let text = pool[i].clone();
+        if named::uses_name(&text) {
+            named::spend();
+        }
         self.render(&text, &HashMap::new())
     }
 
@@ -514,6 +523,7 @@ impl Conversation {
             "converted_any" => run.is_some_and(|r| r.converted > 0),
             "has_notes" => run.is_some_and(|r| r.notes > 0),
             "saved_preset" => d.save_preset.is_some(),
+            "big_pile" => run.is_some_and(|r| r.converted >= BIG_PILE),
             _ => false,
         }
     }
@@ -555,6 +565,7 @@ impl Conversation {
             "failed" => num(run.failed),
             "saved_percent" => num((run.bytes_out * 100).checked_div(run.bytes_in).map_or(0, |kept| 100usize.saturating_sub(kept as usize))),
             "name" => text(wolfgang_core::character::current().name.clone()),
+            "user" => self.ctx.store.user_name.clone().map(Var::Text),
             "last_run" => text(self.ctx.describe_last_run()),
             "pile_list" => text(pile_list(s)),
             "summary" => text(self.summary_text()),

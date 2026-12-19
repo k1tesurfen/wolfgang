@@ -46,11 +46,22 @@ pub struct Office {
     pub running: bool,
     /// The normal-mode window size changed and isn't saved yet.
     size_changed: bool,
+    /// Nothing of Wolfgang's was on this Mac when the app started (no settings, no stats):
+    /// he introduces himself instead of asking like an old colleague.
+    pub first_start: bool,
+}
+
+/// „Wie darf ich dich nennen?“, if it's still to be asked.
+#[derive(Debug, Clone, Serialize)]
+pub struct NameQuestion {
+    pub lines: Vec<String>,
+    /// What's typed is cut here (never mentioned).
+    pub max_len: usize,
 }
 
 impl Office {
     pub fn new(store_path: PathBuf, store: UserStore, script: Arc<Script>) -> Self {
-        Self { store_path, store, script, session: None, desk: None, rng: fastrand::Rng::new(), running: false, size_changed: false }
+        Self { store_path, store, script, session: None, desk: None, rng: fastrand::Rng::new(), running: false, size_changed: false, first_start: false }
     }
 
     /// Something landed on the desk: look at it and start talking.
@@ -159,6 +170,68 @@ impl Office {
         self.store.remove_preset(name);
         self.save()?;
         Ok(self.presets())
+    }
+
+    // ── The user's name ─────────────────────────────────────────────────────
+
+    /// The question, until it's answered one way or the other.
+    pub fn name_question(&mut self) -> Option<NameQuestion> {
+        if self.store.name_asked || self.store.user_name.is_some() || !self.script.name.present() {
+            return None;
+        }
+        let which = if self.first_start { "ask_new" } else { "ask_known" };
+        Some(NameQuestion { lines: self.script.name.say(which, None, &mut self.rng), max_len: wolfgang_core::store::USER_NAME_MAX })
+    }
+
+    /// A name (tidied up), or `None` for „Sag ich nicht“: either way he won't ask again,
+    /// and doesn't greet again today. Wolfgang's reply.
+    pub fn name_answer(&mut self, name: Option<String>) -> Result<Vec<String>, String> {
+        let today = chrono::Local::now().date_naive();
+        self.update(|s| {
+            s.set_user_name(name.as_deref());
+            s.greeted = Some(today);
+        })?;
+        let name_now = self.store.user_name.clone();
+        let which = if name_now.is_some() { "got" } else { "skipped" };
+        Ok(self.script.name.say(which, name_now.as_deref(), &mut self.rng))
+    }
+
+    pub fn user_name(&self) -> Option<String> {
+        self.store.user_name.clone()
+    }
+
+    /// From the settings: changes or (blank / `None`) removes the name. Returns it as stored.
+    pub fn set_user_name(&mut self, name: Option<String>) -> Result<Option<String>, String> {
+        self.update(|s| {
+            s.set_user_name(name.as_deref());
+        })?;
+        Ok(self.user_name())
+    }
+
+    /// The first greeting of the day (or a comeback), once a day; `None` otherwise or
+    /// if the dialogue has no line for it.
+    pub fn greeting_line(&mut self) -> Option<String> {
+        let now = chrono::Local::now();
+        let g = wolfgang_dialogue::named::greeting(self.store.greeted, now)?;
+        let line = self.script.greetings.say(g, self.store.user_name.as_deref(), &mut self.rng);
+        let _ = self.update(|s| s.greeted = Some(now.date_naive()));
+        line
+    }
+
+    /// Wolfgang's line about the trophy shelf (`one`, `several`, `while_away`, `pile`,
+    /// `level_up`, `level_up_too`); empty if there is none.
+    pub fn trophy_line(&mut self, key: &str, title: &str, count: u64, level: u64) -> String {
+        let user = self.store.user_name.clone();
+        self.script.trophies.say(key, user.as_deref(), &mut self.rng, title, count, level).unwrap_or_default()
+    }
+
+    /// Changes one thing in the settings file as it is on disk now (the command line may
+    /// have saved something meanwhile) and the same in memory.
+    fn update(&mut self, change: impl Fn(&mut UserStore)) -> Result<(), String> {
+        let mut disk = UserStore::load(&self.store_path).map(|l| l.store).unwrap_or_else(|_| self.store.clone());
+        change(&mut disk);
+        change(&mut self.store);
+        disk.save(&self.store_path).map_err(|e| e.to_string())
     }
 
     // ── Normal mode ─────────────────────────────────────────────────────────
@@ -273,6 +346,37 @@ pub struct About {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_name_is_asked_once_and_kept_next_to_the_rest() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join("home/settings.json");
+        let mut o = Office::new(path.clone(), UserStore::default(), wolfgang_dialogue::builtin());
+        o.first_start = true;
+        let q = o.name_question().expect("asked on the first start");
+        assert!(q.lines.iter().any(|l| l.contains("Wolfgang")), "he introduces himself: {:?}", q.lines);
+        o.first_start = false;
+        assert!(o.name_question().unwrap().lines.iter().all(|l| !l.contains("Besuch")), "old colleagues aren't greeted like visitors");
+
+        // The command line saves a preset in the meantime: the name doesn't wipe it out.
+        let mut cli = UserStore::default();
+        cli.save_preset("Blog", RunSettings::default()).unwrap();
+        cli.save(&path).unwrap();
+        let reply = o.name_answer(Some("  sanne\n".into())).unwrap();
+        assert!(reply[0].contains("Sanne"), "{reply:?}");
+        assert!(o.name_question().is_none());
+        assert_eq!(o.greeting_line(), None, "no „Moin“ right after meeting");
+        let saved = UserStore::load(&path).unwrap().store;
+        assert_eq!(saved.user_name.as_deref(), Some("Sanne"));
+        assert!(saved.preset("Blog").is_some());
+
+        assert_eq!(o.set_user_name(Some("  ".into())).unwrap(), None);
+        assert!(o.name_question().is_none(), "removed in the settings: still not asked again");
+
+        let mut skipper = Office::new(t.path().join("other/settings.json"), UserStore::default(), wolfgang_dialogue::builtin());
+        assert!(skipper.name_answer(None).unwrap().iter().any(|l| l.contains("Computer")), "he says where to add it later");
+        assert!(skipper.name_question().is_none(), "„Sag ich nicht“ is final");
+    }
     use std::sync::atomic::AtomicBool;
     use wolfgang_core::image::{self, Pixels};
     use wolfgang_core::ImageFormat;

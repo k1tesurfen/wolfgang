@@ -64,6 +64,7 @@ pub const FLAGS: &[&str] = &[
     "converted_any",
     "has_notes",
     "saved_preset",
+    "big_pile",
 ];
 
 /// Placeholders holding numbers (usable as `{name:Einzahl:Mehrzahl}`).

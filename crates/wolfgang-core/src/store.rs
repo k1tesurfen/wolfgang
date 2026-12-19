@@ -71,6 +71,29 @@ pub struct UserStore {
     pub presets: Vec<Preset>,
     /// Per app, by character key.
     pub apps: std::collections::BTreeMap<String, AppPrefs>,
+    /// What Wolfgang calls the user (`{user}` in the dialogue); `None` = just „du“.
+    pub user_name: Option<String>,
+    /// Wolfgang asked for the name and got an answer (a name, „Sag ich nicht“, or one set in
+    /// the settings): he never asks again.
+    pub name_asked: bool,
+    /// The last day Wolfgang greeted in the office (first greeting of the day, comebacks).
+    pub greeted: Option<chrono::NaiveDate>,
+}
+
+/// Longest name Wolfgang keeps (in characters). Never mentioned to the user: the field
+/// simply takes no more, and anything longer is cut.
+pub const USER_NAME_MAX: usize = 24;
+
+/// A typed-in name, tidied up: trimmed, line breaks and runs of spaces become one space,
+/// control characters and `{` `}` (placeholder syntax) go, the first letter is made upper case, and it's cut to
+/// [`USER_NAME_MAX`]. `None` if nothing is left.
+pub fn clean_user_name(raw: &str) -> Option<String> {
+    let text: String = raw.chars().filter(|c| !matches!(c, '{' | '}')).map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(USER_NAME_MAX).collect();
+    let text = text.trim_end();
+    let mut chars = text.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
 }
 
 /// Result of loading: the store plus a note if a broken file had to be set aside.
@@ -152,6 +175,14 @@ impl UserStore {
 
     pub fn app_mut(&mut self, key: &str) -> &mut AppPrefs {
         self.apps.entry(key.to_owned()).or_default()
+    }
+
+    /// Sets (or with `None`/blank removes) what Wolfgang calls the user. Either way he
+    /// doesn't ask anymore. Returns the name as stored.
+    pub fn set_user_name(&mut self, raw: Option<&str>) -> Option<String> {
+        self.user_name = raw.and_then(clean_user_name);
+        self.name_asked = true;
+        self.user_name.clone()
     }
 
     pub fn preset(&self, name: &str) -> Option<&Preset> {
@@ -244,6 +275,24 @@ mod tests {
         let last = s.last_run.clone().unwrap();
         assert!(last.audio.is_none() && last.audio_transcript.is_some(), "the meeting replaces the music");
         assert!(last.videos.is_some() && last.images.is_some());
+    }
+
+    #[test]
+    fn user_names_are_tidied() {
+        assert_eq!(clean_user_name("  sanne \n"), Some("Sanne".into()));
+        assert_eq!(clean_user_name("änne  maria"), Some("Änne maria".into()), "only the first letter");
+        assert_eq!(clean_user_name("Jo\t\r\nKim"), Some("Jo Kim".into()));
+        assert_eq!(clean_user_name(" \n\t "), None);
+        assert_eq!(clean_user_name("x".repeat(40).as_str()).unwrap().chars().count(), USER_NAME_MAX);
+        assert_eq!(clean_user_name(&format!("{} y", "a".repeat(USER_NAME_MAX - 1))), Some(format!("A{}", "a".repeat(USER_NAME_MAX - 2))), "no trailing space after cutting");
+        assert_eq!(clean_user_name("{images}"), Some("Images".into()), "no placeholders sneak in");
+
+        let mut s = UserStore::default();
+        assert!(!s.name_asked && s.user_name.is_none(), "a settings file from before asks once");
+        assert_eq!(s.set_user_name(Some("kim")), Some("Kim".into()));
+        assert!(s.name_asked);
+        assert_eq!(s.set_user_name(Some("   ")), None);
+        assert!(s.name_asked && s.user_name.is_none(), "removing it doesn't bring the question back");
     }
 
     #[test]

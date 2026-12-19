@@ -180,6 +180,43 @@ if (!window.__TAURI__) {
         return { items: [{ version: '2.4.1', text: mode === 'office' ? 'Meine Vorlagen kann man jetzt umbenennen.' : 'Vorlagen lassen sich jetzt umbenennen.', show: mode === 'office' ? 'presets' : 'settings' }, { version: '2.4.0', text: 'PDFs werden jetzt kleiner.', show: null }, trophies], more: true };
       },
       news_seen: ({ mode }) => { sessionStorage.setItem('news-seen-' + mode, '1'); },
+      // `?name=new`: the first start; `?name` (or anything else): someone who knows Wolfgang.
+      name_question: () => {
+        const p = new URLSearchParams(location.search).get('name');
+        if (p === null || sessionStorage.getItem('name-asked')) return null;
+        const lines = p === 'new'
+          ? ['Ah, Besuch! Ich bin Wolfgang. Das hier ist mein Büro, und die Katze da unten ist Wilma.', 'Wie darf ich dich nennen?']
+          : ['Sag mal … wir haben uns nie richtig vorgestellt. Meinen Namen kennst du ja, deinen hab ich nie mitbekommen.', 'Wie darf ich dich nennen?'];
+        return { lines, max_len: 24 };
+      },
+      name_answer: ({ name }) => {
+        const n = commands.set_user_name({ name });
+        return n ? [`${n}. Schöner Name, hab ich mir gemerkt.`, 'Leg mir einfach was auf den Tisch, wenn du so weit bist.']
+          : ["Auch gut, dann bleibt's beim Du.", "Falls du's dir anders überlegst: Am Computer da drüben kannst du ihn jederzeit eintragen."];
+      },
+      user_name: () => sessionStorage.getItem('user-name'),
+      set_user_name: ({ name }) => {
+        sessionStorage.setItem('name-asked', '1');
+        const n = (name || '').replace(/[{}\s]+/g, ' ').trim().slice(0, 24);
+        const tidy = n && n[0].toUpperCase() + n.slice(1);
+        tidy ? sessionStorage.setItem('user-name', tidy) : sessionStorage.removeItem('user-name');
+        return tidy || null;
+      },
+      // `?greet`: the first greeting of the day, once per browser tab.
+      greeting_line: () => {
+        if (!new URLSearchParams(location.search).has('greet') || sessionStorage.getItem('greeted')) return null;
+        sessionStorage.setItem('greeted', '1');
+        const n = sessionStorage.getItem('user-name');
+        return n ? `Moin, ${n}! Kaffee ist schon durch.` : 'Moin! Kaffee ist schon durch.';
+      },
+      trophy_line: ({ key, title, count, level }) => ({
+        one: `Guck mal ins Regal: „${title}“ steht jetzt da.`,
+        several: `${count} neue Trophäen fürs Regal! Zuletzt: „${title}“.`,
+        while_away: `Schön, dass du wieder im Büro bist! In der Zwischenzeit sind ${count} Trophäen dazugekommen – guck mal ins Regal.`,
+        pile: `${count} neue Trophäen auf einmal! Mein Regal wird langsam voll.`,
+        level_up: `Glückwunsch, du bist aufgestiegen: Stufe ${level}, ${title}!`,
+        level_up_too: `Und du bist jetzt Stufe ${level}: ${title}.`,
+      })[key] || '',
       install_update: () => new Promise(() => {
         // Pretends to download 18 MB; in the real app Wolfgang restarts at the end.
         const total = 18_000_000;

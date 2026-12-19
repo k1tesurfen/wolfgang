@@ -35,6 +35,7 @@ let choices = [], sel = 0;  // current answers: [{ label, current, small, run }]
 let hover = null;
 let normal = false;         // „Normaler Modus“: normal.js runs the window, none of the office
 let news = null;            // what's new since the last update (changelog.json), until answered
+let nameQuestion = null;    // „Wie darf ich dich nennen?“ ({ lines, max_len }), once per start until answered
 
 /* ── Loading ───────────────────────────────────────────────────────────── */
 
@@ -81,6 +82,9 @@ async function init() {
   setupStage();
   $('help').onclick = () => { Sound.confirm(); openPanel('help'); };
   news = await api.invoke('news_pending', { mode: 'office' }).catch(() => null);
+  nameQuestion = await api.invoke('name_question').catch(() => null);
+  // Left open overnight: the first greeting of the day comes when the window is used again.
+  addEventListener('focus', greetIfNewDay);
   goIdle({ welcome: true }); // trophies reached elsewhere (normal mode, the command line, oton) come now
   startIntro();
   if (T) takePending();
@@ -449,24 +453,39 @@ function activate(i) {
   c.run();
 }
 
-/** The custom answer: a text field in answer style. */
-function showInput(spec, others = []) {
+/** The custom answer: a text field in answer style. `submit` replaces sending it to the
+ *  conversation; `below`: small answers that stay clickable under the field. */
+function showInput(spec, others = [], { submit = null, below = [] } = {}) {
   const box = $('answers');
   box.innerHTML = '';
   choices = [];
   const a = document.createElement('div');
   a.className = 'answer input sel';
-  const hint = spec.kind === 'number' && spec.min != null
+  const hint = spec.hint ?? (spec.kind === 'number' && spec.min != null
     ? `${spec.min}–${spec.max}${spec.unit ? ' ' + spec.unit : ''} · Enter · Esc = zurück`
-    : `Enter · Esc = zurück`;
+    : `Enter · Esc = zurück`);
   a.innerHTML = `<div class="cursor"></div><input type="text" spellcheck="false" autocomplete="off"><div class="hint">${hint}</div>`;
   box.appendChild(a);
+  if (below.length) {
+    const row = document.createElement('div');
+    row.className = 'answer-row';
+    below.forEach(c => {
+      const b = document.createElement('div');
+      b.className = 'answer small';
+      b.innerHTML = `<div class="cursor"></div>${escapeHtml(c.label)}`;
+      b.onclick = () => { typing?.finish(); Sound.confirm(); c.run(); };
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
   const field = a.querySelector('input');
   field.placeholder = spec.placeholder || '';
+  if (spec.max_len) field.maxLength = spec.max_len;
   if (spec.kind === 'number') field.inputMode = 'numeric';
   field.onkeydown = e => {
     e.stopPropagation();
-    if (e.key === 'Enter' && field.value.trim()) { Sound.confirm(); act(api.invoke('type_answer', { text: field.value })); }
+    if (e.key === 'Enter' && field.value.trim()) { Sound.confirm(); submit ? submit(field.value) : act(api.invoke('type_answer', { text: field.value })); }
+    if (submit) return; // no „back“ from a question outside the conversation
     if (e.key === 'Escape' || (e.ctrlKey && e.key === '[')) { Sound.back(); others.length ? setChoices(others) : back(); }
   };
   restyle();
@@ -600,6 +619,7 @@ function back() { act(api.invoke('back')); }
 
 async function goIdle({ welcome = false } = {}) {
   if (news?.items.length) return tellNews({ welcome });
+  if (nameQuestion) return askName();
   if (update && !update.offered) return offerUpdate();
   const my = ++token;
   hideReport();
@@ -617,8 +637,50 @@ async function goIdle({ welcome = false } = {}) {
     await new Promise(r => setTimeout(r, Math.max(12000, brag.length * 120)));
     if (my !== token || mode !== 'idle') return;
   }
-  const line = await api.invoke('idle_line').catch(() => 'Leg mir einfach was auf den Tisch.');
+  // The first time the desk is free on a day: a greeting instead of the usual line.
+  const line = await api.invoke('greeting_line').catch(() => null)
+    || await api.invoke('idle_line').catch(() => 'Leg mir einfach was auf den Tisch.');
   if (my === token) say([line], { idle: true });
+}
+
+/** The window comes back (maybe the next morning): greet if it's a new day and he's free. */
+async function greetIfNewDay() {
+  if (normal || mode !== 'idle' || typing) return;
+  const my = token;
+  const line = await api.invoke('greeting_line').catch(() => null);
+  if (line && my === token && mode === 'idle') say([line], { idle: true });
+}
+
+/* ── „Wie darf ich dich nennen?“ ───────────────────────────────────────── */
+
+/** Once on the empty desk: a new user on the first start, everyone else after the update.
+ *  Dropping files instead leaves it for the next start. */
+async function askName() {
+  const q = nameQuestion;
+  nameQuestion = null;
+  token++;
+  mode = 'talk';
+  hideReport();
+  play('happy', 900);
+  const answer = async name => {
+    const my = ++token;
+    choices = [];
+    $('answers').innerHTML = '';
+    const lines = await api.invoke('name_answer', { name }).catch(() => []);
+    if (my !== token) return;
+    if (lines.length) {
+      await say(lines, { mood: name ? 'happy' : 'neutral' });
+      if (my !== token) return;
+      await sleep(Math.max(2200, lines.join(' ').length * 45));
+      if (my !== token) return;
+    }
+    goIdle();
+  };
+  showInput({ kind: 'text', placeholder: 'Dein Name', hint: 'Enter', max_len: q.max_len }, [], {
+    submit: answer,
+    below: [{ label: 'Sag ich nicht', run: () => answer(null) }],
+  });
+  await say(q.lines, { mood: 'happy' });
 }
 
 /* ── What's new (changelog.json) ───────────────────────────────────────── */
@@ -1110,6 +1172,7 @@ async function settingsPanel() {
   const draw = () => {
     body.innerHTML = '';
     action('Ansicht', 'Normaler Modus', switchToNormal);
+    nameRow(body);
     row('Geräusche', [['An', true], ['Aus', false]], d.sound, 'sound');
     if (size) row('Bürogröße', sizes(), size.current, 'size', async v => { size = await api.invoke('set_office_size', { scale: v }).catch(() => size); draw(); });
     addonRow(body, draw);
@@ -1132,6 +1195,37 @@ async function settingsPanel() {
   };
   [addon, oton] = await Promise.all([api.invoke('transcription'), api.invoke('oton_status').catch(() => null)]);
   draw();
+}
+
+/** „So nennt Wolfgang dich“: a field right in the row; Enter or clicking elsewhere saves,
+ *  „Weglassen“ empties it. Either way Wolfgang won't ask anymore. */
+function nameRow(body) {
+  const r = document.createElement('div');
+  r.className = 'row';
+  r.innerHTML = `<div class="label">So nennt ${escapeHtml(CHARACTER.name)} dich</div><div class="seg"><input class="namefield" type="text" spellcheck="false" autocomplete="off" placeholder="Kein Name"></div>`;
+  const seg = r.lastChild, field = seg.firstChild;
+  field.maxLength = 24;
+  let saved = '';
+  const show = name => {
+    saved = name || '';
+    field.value = saved;
+    seg.querySelector('.btn')?.remove();
+    if (saved) seg.appendChild(button('Weglassen', false, () => store(null)));
+    restyle();
+  };
+  const store = async name => {
+    const stored = await api.invoke('set_user_name', { name }).catch(() => saved || null);
+    nameQuestion = null; // answered here: no question on the desk anymore
+    show(stored);
+  };
+  field.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') field.blur();
+    if (e.key === 'Escape') { field.value = saved; field.blur(); }
+  };
+  field.onblur = () => { if (field.value.trim() !== saved) store(field.value.trim() || null); };
+  api.invoke('user_name').then(show).catch(() => {});
+  body.appendChild(r);
 }
 
 /** „Normaler Modus“: remembered for this app; the window reshapes and the page starts over. */
