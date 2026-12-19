@@ -904,7 +904,8 @@ mod tests {
         let shelf = load_shelf(&path);
         assert_eq!(shelf.total, catalogue().len());
         assert!(shelf.unlocked >= 5);
-        let secret = shelf.secrets.iter().find(|a| a.id == "night").unwrap();
+        // Not „night“: run at night, the test would unlock it.
+        let secret = shelf.secrets.iter().find(|a| a.id == "comeback").unwrap();
         assert_eq!((secret.title.as_str(), secret.unlocked.is_none()), ("???", true), "secrets stay secret");
         let wilma = shelf.secrets.iter().find(|a| a.id == "wilma-1").unwrap();
         assert_eq!(wilma.title, "Katzenmensch");
